@@ -61,6 +61,15 @@
   <!-- PUBLIC FIRST-TIME VISITOR LANDING VIEW (ZERO PRIVATE DATA!) -->
   <!-- ========================================================= -->
   <div id="publicLanding">
+    <div id="androidServerBar" class="card" style="display:none;max-width:900px;margin:14px auto 0;border:1px solid var(--gold);">
+      <strong style="color:var(--gold);">📱 Android Remote Studio Server Connection</strong>
+      <p class="muted" style="margin:4px 0 8px;">Android phone FFmpeg locally nahi chala sakta. Apne Windows PC par <code>Start_Studio_With_Remote_HTTPS.bat</code> chalayein aur mila hua <code>https://...trycloudflare.com</code> link yahan paste karein:</p>
+      <div class="btn-row">
+        <input id="remoteServerUrlInput" placeholder="https://your-tunnel.trycloudflare.com" style="flex:1;min-width:220px;" />
+        <button class="primary" id="btnConnectRemoteServer">🔗 Connect Server</button>
+      </div>
+      <div id="remoteServerStatus" class="muted" style="margin-top:6px;"></div>
+    </div>
     <section class="hero">
       <div>
         <span class="badge" style="margin-bottom:10px;">3-Day Free Trial • Hindi & English • Cross-Platform</span>

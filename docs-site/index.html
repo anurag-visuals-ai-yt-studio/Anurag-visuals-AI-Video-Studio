@@ -105,24 +105,27 @@
         Turn any Hindi or English topic into animated 3D multilayer paper craft & motion graphics videos,
         neural male voiceovers, synchronized subtitles, thumbnails, Shorts, and YouTube SEO metadata.
       </p>
-      <div class="detected-banner" id="deviceBanner">Detecting your device...</div>
+        <div class="detected-banner" id="deviceBanner">Detecting your device...</div>
+        <div class="meta" style="margin-bottom:14px;color:#fde047;">💡 Agar link WhatsApp / Instagram / Telegram me khula hai aur download start nahi ho raha, to upar <strong>⋮ → Open in Chrome / Browser</strong> dabayein.</div>
 
       <div class="dl-grid">
         <div class="dl-card" id="cardWin">
           <div style="font-size:13px;color:var(--yellow);font-weight:700;">DESKTOP APPLICATION (OFFLINE RENDERING)</div>
           <h3 style="font-size:22px;margin-top:4px;">Windows 10 / 11 (64-bit)</h3>
-          <a class="dl-btn" id="btnWin" href="https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.0/ANURAG-AI-Studio-Windows-Setup.exe">
+          <a class="dl-btn" id="btnWin" href="https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.0/ANURAG-AI-Studio-Windows-Setup.exe" download="ANURAG-AI-Studio-Windows-Setup.exe" rel="noopener">
             ⬇ Download for Windows
           </a>
+          <button class="dl-btn" style="padding:8px 12px;font-size:13px;margin-top:4px;" onclick="copyUrl('https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.0/ANURAG-AI-Studio-Windows-Setup.exe', this)">📋 Copy Windows Direct Link</button>
           <div class="meta">File: ANURAG-AI-Studio-Windows-Setup.exe • ~154 MB<br/>Includes bundled FFmpeg, Edge-TTS & SQLite (No Node/Docker needed)</div>
         </div>
 
         <div class="dl-card" id="cardAndroid">
           <div style="font-size:13px;color:var(--yellow);font-weight:700;">MOBILE APPLICATION (CAPACITOR APK)</div>
           <h3 style="font-size:22px;margin-top:4px;">Android 8.0+</h3>
-          <a class="dl-btn" id="btnAndroid" href="https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.0/ANURAG-AI-Studio-Android.apk">
+          <a class="dl-btn" id="btnAndroid" href="https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.0/ANURAG-AI-Studio-Android.apk" download="ANURAG-AI-Studio-Android.apk" rel="noopener">
             ⬇ Download for Android
           </a>
+          <button class="dl-btn" style="padding:8px 12px;font-size:13px;margin-top:4px;" onclick="copyUrl('https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.0/ANURAG-AI-Studio-Android.apk', this)">📋 Copy Android APK Direct Link</button>
           <div class="meta">File: ANURAG-AI-Studio-Android.apk • ~11.2 MB<br/>Connects to live Studio backend for cloud/remote MP4 rendering</div>
         </div>
       </div>
@@ -187,6 +190,9 @@
         document.getElementById('cardWin').classList.add('highlighted');
         banner.textContent = '🌐 Choose your platform below or open the Live Web Studio';
       }
+      window.copyUrl = function (u, btn) {
+        if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => { const old = btn.textContent; btn.textContent = '✅ Link Copied! Paste in Chrome'; setTimeout(() => btn.textContent = old, 2500); });
+      };
     })();
   </script>
 </body>

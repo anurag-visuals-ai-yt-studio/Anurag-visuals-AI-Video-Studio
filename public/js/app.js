@@ -21,14 +21,13 @@ function toast(msg, isErr = false) {
 }
 window.closeModal = (id) => $(id).classList.remove('open');
 
-const DEFAULT_CLOUD_API = 'https://anu12010-sanatan-ai-video-studio.hf.space';
+const DEFAULT_CLOUD_API = '';
 function isNativeAndroid() {
   return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 }
 function getApiBase() {
   const saved = (localStorage.getItem('studio_api_base') || '').trim().replace(/\/+$/, '');
-  if (saved) return saved;
-  return isNativeAndroid() ? DEFAULT_CLOUD_API : '';
+  return saved || DEFAULT_CLOUD_API;
 }
 function resolveMediaUrl(u) {
   if (!u) return u;
@@ -465,9 +464,43 @@ window.toggleSuspend = async (uid, suspended) => { await api(`/api/admin/users/$
 window.publishSoftwareUpdate = async () => { await api('/api/admin/updates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: $('admVer').value, minSupportedVersion: $('admMinVer').value, releaseNotes: $('admNotes').value }) }); toast('Update published!'); loadAdminOverview(); };
 $('btnAdminBackup').onclick = async () => { const r = await api('/api/admin/backup', { method: 'POST' }); toast(`Backup: ${r.backupFile}`); };
 
+function setupAndroidServerBar() {
+  const bar = $('androidServerBar');
+  if (!bar) return;
+  if (isNativeAndroid() || localStorage.getItem('studio_api_base')) bar.style.display = 'block';
+  if ($('remoteServerUrlInput')) $('remoteServerUrlInput').value = localStorage.getItem('studio_api_base') || '';
+  if ($('btnConnectRemoteServer')) {
+    $('btnConnectRemoteServer').onclick = async () => {
+      const url = ($('remoteServerUrlInput')?.value || '').trim().replace(/\/+$/, '');
+      if (!url || !/^https?:\/\//i.test(url)) {
+        if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'Please enter a valid https://... URL';
+        return;
+      }
+      if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'Connecting...';
+      try {
+        const r = await fetch(`${url}/api/health`);
+        const d = await r.json();
+        if (!d.ok) throw new Error('Health check failed');
+        localStorage.setItem('studio_api_base', url);
+        if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'Connected! Reloading...';
+        location.reload();
+      } catch (e) {
+        if ($('remoteServerStatus')) $('remoteServerStatus').textContent = `Connection failed: ${e.message}`;
+      }
+    };
+  }
+}
+
 // Bootstrap
 async function bootstrapSession() {
-  authState = await api('/api/auth/me');
+  setupAndroidServerBar();
+  try {
+    authState = await api('/api/auth/me');
+  } catch (e) {
+    if ($('androidServerBar')) $('androidServerBar').style.display = 'block';
+    if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'No server connected yet. Enter your PC Cloudflare HTTPS URL above.';
+    return;
+  }
   if (!authState.isAuthenticated) {
     $('publicLanding').style.display = 'block';
     $('appShell').style.display = 'none';
