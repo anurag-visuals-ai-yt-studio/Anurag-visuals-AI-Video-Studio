@@ -29,3 +29,6 @@ dist_electron/
 logs/
 *.log
 tests/tmp_qa*
+
+ios/App/CapApp-SPM/symlinks/
+
