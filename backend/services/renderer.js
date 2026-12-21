@@ -257,6 +257,7 @@ async function generateVoiceoverAndMixNode({ projectDir, segments, voiceId, voic
     '-map', '[out]', '-ar', '48000', '-ac', '2', mixWav,
   ]);
   await runFfmpeg(['-y', '-i', mixWav, '-b:a', '192k', mixMp3]);
+  try { fs.rmSync(segDir, { recursive: true, force: true }); } catch {}
 
   return { timing, mixWav, mixMp3, srtPath, voMp3 };
 }
@@ -433,6 +434,7 @@ async function renderMp4Video({ width, height, fps = 30, channelName, logoUrl, v
     fs.renameSync(tmpMp4, outMp4Path);
     return { outMp4Path, duration, totalFrames, sizeMB: Number((fs.statSync(outMp4Path).size / 1048576).toFixed(2)) };
   } finally {
+    try { if (fs.existsSync(tmpMp4)) fs.rmSync(tmpMp4, { force: true }); } catch {}
     if (browser) await browser.close();
     srv.close();
   }

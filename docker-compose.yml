@@ -2,7 +2,11 @@ services:
   studio:
     build: .
     ports:
-      - "4200:4200"
+      - "7860:7860"
+    environment:
+      - PORT=7860
+      - HOST=0.0.0.0
+      - DATA_DIR=/app/data
     env_file:
       - .env
     volumes:
