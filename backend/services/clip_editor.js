@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { getFfmpegBin } = require('./renderer');
 
 /**
  * Real FFmpeg Video Clip Editor
@@ -11,33 +12,55 @@ const { spawn } = require('child_process');
 
 function runCmd(bin, args) {
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, args);
+    const resolvedBin = bin === 'ffmpeg' ? getFfmpegBin() : bin;
+    const p = spawn(resolvedBin, args, { windowsHide: true });
     let out = '';
     let err = '';
+    p.on('error', (e) => reject(e));
     p.stdout.on('data', (d) => { out += d.toString(); });
     p.stderr.on('data', (d) => { err += d.toString(); });
     p.on('close', (code) => {
       if (code === 0) resolve({ out, err });
-      else reject(new Error(`${bin} exited ${code}: ${err.slice(-600)}`));
+      else reject(new Error(`${resolvedBin} exited ${code}: ${err.slice(-600)}`));
     });
   });
 }
 
 async function probeClip(filePath) {
-  const { out } = await runCmd('ffprobe', [
-    '-v', 'error', '-show_entries', 'format=duration,size:stream=codec_type,codec_name,width,height',
-    '-of', 'json', filePath,
-  ]);
-  const info = JSON.parse(out);
-  const v = (info.streams || []).find((s) => s.codec_type === 'video') || {};
-  const a = (info.streams || []).find((s) => s.codec_type === 'audio') || null;
-  return {
-    duration: Number(info.format?.duration || 0),
-    sizeBytes: Number(info.format?.size || 0),
-    width: v.width || 0,
-    height: v.height || 0,
-    hasAudio: Boolean(a),
-  };
+  try {
+    const { out } = await runCmd('ffprobe', [
+      '-v', 'error', '-show_entries', 'format=duration,size:stream=codec_type,codec_name,width,height',
+      '-of', 'json', filePath,
+    ]);
+    const info = JSON.parse(out);
+    const v = (info.streams || []).find((s) => s.codec_type === 'video') || {};
+    const a = (info.streams || []).find((s) => s.codec_type === 'audio') || null;
+    return {
+      duration: Number(info.format?.duration || 0),
+      sizeBytes: Number(info.format?.size || 0),
+      width: v.width || 0,
+      height: v.height || 0,
+      hasAudio: Boolean(a),
+    };
+  } catch {
+    const stderr = await new Promise((resolve) => {
+      const p = spawn(getFfmpegBin(), ['-i', filePath], { windowsHide: true });
+      let e = '';
+      p.on('error', () => resolve(''));
+      p.stderr.on('data', (d) => { e += d.toString(); });
+      p.on('close', () => resolve(e));
+    });
+    const dm = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
+    const vm = /Video:.*?,\s*(\d+)x(\d+)/.exec(stderr);
+    const duration = dm ? Number(dm[1]) * 3600 + Number(dm[2]) * 60 + Number(dm[3]) : 0;
+    return {
+      duration,
+      sizeBytes: fs.existsSync(filePath) ? fs.statSync(filePath).size : 0,
+      width: vm ? Number(vm[1]) : 1920,
+      height: vm ? Number(vm[2]) : 1080,
+      hasAudio: /Audio:/i.test(stderr),
+    };
+  }
 }
 
 async function detectScenes(filePath, threshold = 0.28) {

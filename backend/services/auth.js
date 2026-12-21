@@ -62,6 +62,12 @@ function issueSession(userId, userAgent = '') {
   return { token, expiresAt };
 }
 
+function makeAvatarDataUri(name) {
+  const initials = String(name || 'AV').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || 'AV';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FF6B00"/><stop offset="100%" stop-color="#FFD04A"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="#1b120e"/><circle cx="64" cy="64" r="58" fill="none" stroke="url(#g)" stroke-width="6"/><text x="64" y="76" font-family="Segoe UI,Arial,sans-serif" font-size="46" font-weight="700" fill="#FFF5E6" text-anchor="middle">${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 function registerWithEmail({ email, password, name, userAgent = '' }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanName = String(name || '').trim();
@@ -83,14 +89,15 @@ function registerWithEmail({ email, password, name, userAgent = '' }) {
 
   const ownerEmail = (process.env.OWNER_EMAIL || 'anuragthakkar4@gmail.com').toLowerCase();
   const isOwner = cleanEmail === ownerEmail;
+  const avatarUri = makeAvatarDataUri(cleanName);
 
   db.prepare(`
     INSERT INTO users (
       id, email, password_hash, name, picture, role, email_verified, verification_token,
       trial_started_at, trial_expires_at, lifetime_access
-    ) VALUES (?, ?, ?, ?, '/assets/brand_logo.png', ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    uid, cleanEmail, hashPassword(password), cleanName,
+    uid, cleanEmail, hashPassword(password), cleanName, avatarUri,
     isOwner ? 'owner' : 'user', isOwner ? 1 : 0, verTok,
     now.toISOString(), trialExp.toISOString(), isOwner ? 1 : 0
   );

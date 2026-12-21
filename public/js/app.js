@@ -197,15 +197,24 @@ function connectJobStream() {
   };
 }
 
+function formatEta(sec) {
+  if (sec === null || sec === undefined) return '--';
+  const s = Math.max(0, Number(sec));
+  if (s >= 60) return `~${Math.floor(s / 60)}m ${s % 60}s`;
+  return `~${s}s`;
+}
+
 function renderLiveJobBanner(job) {
   if (job.status === 'completed' || job.status === 'cancelled') {
     $('jobBanner').style.display = 'none';
     if (job.status === 'completed') toast(`${job.job_type} completed!`);
+    if (typeof loadJobsTable === 'function') loadJobsTable().catch(() => {});
     return;
   }
   activeJobId = job.id;
   $('jobBanner').style.display = 'flex';
   $('jobBannerTitle').textContent = `${job.job_type} — ${job.current_step || job.status}`;
+  if ($('jobBannerEta')) $('jobBannerEta').textContent = `ETA: ${formatEta(job.eta_seconds)}`;
   $('jobBannerPct').textContent = `${job.progress}%`;
   $('jobBannerBar').style.width = `${job.progress}%`;
   $('jobBannerMsg').textContent = job.error_message ? `Error: ${job.error_message}` : job.message;
@@ -213,6 +222,7 @@ function renderLiveJobBanner(job) {
     const steps = JSON.parse(job.steps_json || '[]');
     $('jobStageList').innerHTML = steps.map((s) => `<div class="stage-chip ${s.status}">${s.name}: ${s.status}</div>`).join('');
   } catch {}
+  if (typeof loadJobsTable === 'function') loadJobsTable().catch(() => {});
 }
 
 $('btnCancelActiveJob').onclick = async () => {
@@ -310,6 +320,15 @@ function renderProjectState() {
     <div class="card"><img class="thumb-preview" src="${t.image_path_jpg}?v=${Date.now()}" /><strong>V${t.variant_number}</strong>
     <div class="btn-row"><a class="btn" href="${t.image_path_jpg}" download>⬇ JPG</a><a class="btn" href="${t.image_path_png}" download>⬇ PNG</a></div></div>`).join('');
 
+  if ($('assets3dGrid')) {
+    $('assets3dGrid').innerHTML = (p.assets3d || []).map((a) => `
+      <div class="card" style="background:repeating-conic-gradient(#1a1412 0% 25%, #261e1b 0% 50%) 50%/18px 18px;">
+        <img src="${a.url}?v=${Date.now()}" style="width:100%;height:160px;object-fit:contain;" alt="${a.name}" />
+        <strong style="font-size:12px;">${a.name}</strong>
+        <a class="btn" href="${a.url}" download="${a.filename}">⬇ Transparent PNG</a>
+      </div>`).join('') || '<div class="muted">Click "Generate 3D Transparent PNGs" or render video to view 3D character & prop assets.</div>';
+  }
+
   $('shortsGrid').innerHTML = (p.shorts || []).map((sh) => `
     <div class="card"><h3>Short #${sh.short_number}</h3><span class="badge">${sh.status}</span>
     ${sh.video_path ? `<video class="video-preview" src="${sh.video_path}?v=${Date.now()}" controls playsinline style="max-height:240px;"></video><a class="btn" href="${sh.video_path}" download>⬇ MP4</a>` : ''}</div>`).join('');
@@ -333,6 +352,8 @@ $('btnPlanScenes').onclick = $('btnReplanScenes').onclick = async () => { try { 
 $('btnQuickDraftRender').onclick = async () => { try { const p = await ensureProject(); await api(`/api/projects/${p.id}/render-long`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: true }) }); toast('Draft queued!'); } catch (e) { toast(e.message, true); } };
 $('btnFullRender').onclick = $('btnRenderLongHere').onclick = async () => { try { const p = await ensureProject(); await api(`/api/projects/${p.id}/render-long`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: false }) }); toast('1080p render queued!'); } catch (e) { toast(e.message, true); } };
 $('btnRegenThumbs').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/thumbnails`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); renderProjectState(); toast('Thumbnails ready!'); } catch (e) { toast(e.message, true); } };
+if ($('btnGen3dAssets')) $('btnGen3dAssets').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/assets3d`, { method: 'POST' }); renderProjectState(); toast('3D Transparent PNG assets generated!'); } catch (e) { toast(e.message, true); } };
+if ($('btnGlobalRefresh')) $('btnGlobalRefresh').onclick = () => location.reload();
 $('btnRenderAllShorts').onclick = async () => { try { const p = await ensureProject(); const r = await api(`/api/projects/${p.id}/shorts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ render: true, draft: true }) }); currentProject = r.project; renderProjectState(); toast('3 Shorts queued!'); } catch (e) { toast(e.message, true); } };
 $('btnGenSeoBtn').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/seo`, { method: 'POST' }); renderProjectState(); } catch (e) { toast(e.message, true); } };
 $('btnGenVoicePreview').onclick = async () => { try { const p = await ensureProject(); const vp = voicePresets.find((x) => x.id === $('voVoice').value); await api(`/api/projects/${p.id}/voiceover`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice_id: vp?.voiceId || $('voVoice').value, voice_rate: $('voRate').value, voice_pitch: $('voPitch').value }) }); currentProject = await api(`/api/projects/${p.id}`); renderProjectState(); toast('Audio ready!'); } catch (e) { toast(e.message, true); } };
@@ -391,13 +412,13 @@ $('btnYtUploadNow').onclick = async () => { try { await api('/api/youtube/upload
 async function loadProjectsTable() { const list = await api('/api/projects'); $('projectsTable').innerHTML = `<tr><th>Topic</th><th>Status</th><th>Action</th></tr>` + list.map((p) => `<tr><td>${p.topic}</td><td><span class="badge">${p.status}</span></td><td class="btn-row"><button onclick="openProject('${p.id}')">Open</button><button class="danger" onclick="delProject('${p.id}')">Del</button></td></tr>`).join(''); }
 window.openProject = async (id) => { currentProject = await api(`/api/projects/${id}`); renderProjectState(); switchTab('scriptstudio'); };
 window.delProject = async (id) => { await api(`/api/projects/${id}`, { method: 'DELETE' }); loadProjectsTable(); };
-async function loadJobsTable() { const jobs = await api('/api/jobs'); $('jobsTable').innerHTML = `<tr><th>Type</th><th>Status</th><th>Progress</th><th>Action</th></tr>` + jobs.map((j) => `<tr><td>${j.job_type}</td><td>${j.status}</td><td>${j.progress}%</td><td>${j.status==='failed'?`<button onclick="retryJob('${j.id}')">Retry</button>`:'-'}</td></tr>`).join(''); }
+async function loadJobsTable() { const jobs = await api('/api/jobs'); $('jobsTable').innerHTML = `<tr><th>Type</th><th>Stage</th><th>Status</th><th>Progress</th><th>ETA</th><th>Action</th></tr>` + jobs.map((j) => `<tr><td>${j.job_type}</td><td>${j.current_step || '-'}</td><td><span class="badge">${j.status}</span></td><td>${j.progress}%</td><td>${formatEta(j.eta_seconds)}</td><td>${j.status==='failed'?`<button onclick="retryJob('${j.id}')">Retry</button>`:'-'}</td></tr>`).join(''); }
 window.retryJob = async (id) => { await api(`/api/jobs/${id}/retry`, { method: 'POST' }); loadJobsTable(); };
 
 async function loadBillingPanel() {
   const b = await api('/api/billing/status');
   const remHours = b.access.remainingMs ? Math.ceil(b.access.remainingMs / 3600000) : 0;
-  $('accountBox').innerHTML = `<strong>${authState.user.name}</strong> (${authState.user.email})<div class="muted">Plan: ${b.access.planName} • Status: ${b.access.status}${remHours ? ` • ~${remHours}h remaining` : ''}</div>`;
+  $('accountBox').innerHTML = `<div style="display:flex;align-items:center;gap:12px;"><img src="${authState.user.picture || '/assets/brand_logo.png'}" class="avatar" style="width:48px;height:48px;" alt="Profile" /><div><strong>${authState.user.name}</strong><div class="muted">${authState.user.email}</div><div class="muted">Plan: ${b.access.planName} • Status: ${b.access.status}${remHours ? ` • ~${remHours}h remaining` : ''}</div></div></div>`;
   $('billingHistoryBox').innerHTML = `<h3>Billing & Invoices</h3>` + (b.history.map((h) => `<div class="muted">${h.invoice_no || h.id} — ₹${h.amount_inr} (${h.status})</div>`).join('') || '<div class="muted">No invoices yet.</div>');
 }
 $('btnLogout').onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.reload(); };

@@ -36,6 +36,7 @@
       </div>
     </div>
     <div class="top-actions" id="topActionsPublic">
+      <button onclick="location.reload()" title="Refresh Page">🔄 Refresh</button>
       <button id="btnThemeToggle" title="Toggle Dark/Light Theme">🌓</button>
       <button onclick="openAuthModal('login')">Log In</button>
       <button class="primary" onclick="openAuthModal('signup')">Start 3-Day Free Trial</button>
@@ -43,6 +44,7 @@
     <div class="top-actions" id="topActionsApp" style="display:none;">
       <select id="channelSelect" style="width:auto;min-width:165px;" aria-label="Select Channel"></select>
       <span id="trialPill" class="badge">Trial</span>
+      <button id="btnGlobalRefresh" title="Refresh Page & Data">🔄 Refresh</button>
       <button class="gold" onclick="openUpgradeModal()">💎 Upgrade</button>
       <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
       <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
@@ -158,6 +160,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <strong id="jobBannerTitle" style="color:var(--gold);">Video Generation Started</strong>
           <div class="btn-row">
+            <span id="jobBannerEta" class="badge">ETA: --</span>
             <span id="jobBannerPct" class="badge">0%</span>
             <button id="btnCancelActiveJob" class="danger" style="padding:4px 10px;min-height:28px;">Cancel</button>
           </div>
@@ -337,6 +340,14 @@
             <button class="gold" id="btnSaveVideoBranding" style="margin-top:8px;width:fit-content;">💾 Apply Video Branding Settings</button>
           </div>
           <div id="thumbsGrid" class="grid-3"></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">Realistic 3D Transparent PNG Assets & Components</h2>
+            <button class="gold" id="btnGen3dAssets">✨ Generate 3D Transparent PNGs</button>
+          </div>
+          <p class="muted">Separate transparent RGBA 3D characters, temple architecture, brass props, and aura components used in your video.</p>
+          <div id="assets3dGrid" class="grid-3" style="margin-top:8px;"></div>
         </div>
         <div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">

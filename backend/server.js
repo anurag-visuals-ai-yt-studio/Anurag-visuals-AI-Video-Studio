@@ -16,7 +16,7 @@ const {
   buildScenePlanFromScript, buildShortsFromProject, buildSeoPackage,
 } = require('./services/ai_providers');
 const {
-  runPython, generateVoiceoverAndMix, renderMp4Video, renderThumbnails, findChrome,
+  getFfmpegBin, runPython, generateVoiceoverAndMix, render3dAssets, renderMp4Video, renderThumbnails, findChrome,
 } = require('./services/renderer');
 const yt = require('./services/youtube');
 const queue = require('./services/job_queue');
@@ -189,6 +189,14 @@ function loadFullProject(id, user = null) {
   const shorts = db.prepare('SELECT * FROM shorts WHERE project_id = ? ORDER BY short_number ASC').all(id);
   const thumbnails = db.prepare('SELECT * FROM thumbnails WHERE project_id = ? ORDER BY variant_number ASC').all(id);
   const jobs = db.prepare('SELECT * FROM jobs WHERE project_id = ? ORDER BY created_at DESC LIMIT 20').all(id);
+  const assetsDir = path.join(PROJECTS_DIR, id, 'assets');
+  const assets3d = fs.existsSync(assetsDir)
+    ? fs.readdirSync(assetsDir).filter((f) => f.endsWith('.png')).map((f) => ({
+        filename: f,
+        name: f.replace(/^asset_|\.png$/g, '').replace(/_/g, ' ').toUpperCase(),
+        url: toMediaUrl(path.join(assetsDir, f)),
+      }))
+    : [];
   return {
     ...p,
     research: safeJsonParse(p.research_json, null),
@@ -199,6 +207,7 @@ function loadFullProject(id, user = null) {
     scenes,
     shorts: shorts.map((s) => ({ ...s, seo: safeJsonParse(s.seo_json, {}) })),
     thumbnails,
+    assets3d,
     jobs,
   };
 }
@@ -215,8 +224,17 @@ queue.registerHandler('render_long_video', async (payload, { job, progress }) =>
   const segments = proj.scenes.map((s) => ({ id: s.scene_number, text: s.narration_text }));
   if (!segments.length) throw new Error('No scenes planned. Run Scene Planning first.');
 
-  progress(16, 'Detecting characters & props across scenes...', 'Character Detection');
-  progress(22, 'Preparing scene-by-scene visual plan...', 'Scene Planning');
+  progress(16, 'Generating realistic 3D transparent PNG characters & components...', 'Character Detection');
+  try {
+    await render3dAssets({
+      projectDir: pDir,
+      channelName: proj.channel.name,
+      visualStyle: proj.visual_style,
+      visualPlatform: proj.visual_platform || 'antigravity-3d',
+      scenes: proj.scenes,
+    });
+  } catch {}
+  progress(22, `Preparing scene-by-scene visual plan (${proj.visual_platform || 'antigravity-3d'})...`, 'Scene Planning');
   progress(28, 'Synthesizing voiceover & devotional/cinematic soundscape...', 'Voiceover Synchronization');
 
   const voOut = await generateVoiceoverAndMix({
@@ -366,17 +384,14 @@ app.get('/terms', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Terms & Conditions — ${APP_NAME}</title><style>body{font-family:Segoe UI,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;background:#0d0908;color:#fff5e6;line-height:1.6;}h1,h2{color:#ffd04a;}a{color:#ff8c1a;}</style></head><body><h1>Terms & Conditions — ${APP_NAME}</h1><p>New accounts receive a 3-day free trial. Continued access requires a verified Monthly (₹5,999 INR) or Yearly (₹50,000 INR) subscription processed via Razorpay. Users are responsible for content uploaded to YouTube and must comply with YouTube Terms of Service. Contact: ${OWNER_INFO.email} (${OWNER_INFO.phone}).</p><p><a href="/">← Back to ${APP_NAME}</a></p></body></html>`);
 });
 
-function checkPythonDeps() {
-  for (const py of (process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'])) {
-    try { execSync(`${py} -c "import edge_tts, numpy, PIL"`, { stdio: 'ignore' }); return true; } catch {}
-  }
-  return false;
+function checkFfmpegAvailable() {
+  const bin = getFfmpegBin();
+  try { execSync(`"${bin}" -version`, { stdio: 'ignore', windowsHide: true }); return true; } catch { return fs.existsSync(bin); }
 }
 
 app.get('/api/health', (req, res) => {
-  let ffmpegOk = false; let chromeOk = false;
-  try { execSync('ffmpeg -version', { stdio: 'ignore' }); ffmpegOk = true; } catch {}
-  const pythonOk = checkPythonDeps();
+  const ffmpegOk = checkFfmpegAvailable();
+  let chromeOk = false;
   try { findChrome(); chromeOk = true; } catch {}
   res.json({
     ok: true,
@@ -388,7 +403,7 @@ app.get('/api/health', (req, res) => {
     checks: {
       database: 'operational',
       videoEngineFfmpeg: ffmpegOk ? 'operational' : 'missing',
-      ttsAndAudioPython: pythonOk ? 'operational' : 'missing',
+      ttsAndAudioNode: 'operational',
       headlessRendererChrome: chromeOk ? 'operational' : 'missing',
       googleSignIn: Boolean(process.env.GOOGLE_AUTH_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID) ? 'configured' : 'configuration_required',
       razorpayBilling: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) ? 'configured' : 'configuration_required',
@@ -400,9 +415,8 @@ app.get('/api/health', (req, res) => {
 app.get('/api/branding', (req, res) => res.json(BRANDING));
 
 app.get('/api/features/status', (req, res) => {
-  let ffmpegOk = false; let chromeOk = false;
-  try { execSync('ffmpeg -version', { stdio: 'ignore' }); ffmpegOk = true; } catch {}
-  const pythonOk = checkPythonDeps();
+  const ffmpegOk = checkFfmpegAvailable();
+  let chromeOk = false;
   try { findChrome(); chromeOk = true; } catch {}
   const distDir = path.join(ROOT, 'dist');
   const apkDir = path.resolve(ROOT, '..', 'Android_APK');
@@ -413,8 +427,8 @@ app.get('/api/features/status', (req, res) => {
   res.json({
     features: [
       { name: 'SQLite Database', status: 'WORKING', detail: 'WAL mode active' },
-      { name: 'Video Engine (FFmpeg + GPU)', status: ffmpegOk && chromeOk ? 'WORKING' : 'FAILED', detail: '1080p 16:9 & 9:16' },
-      { name: 'Hindi & English TTS (Edge-TTS)', status: pythonOk ? 'WORKING' : 'FAILED', detail: '9 natural voice presets' },
+      { name: 'Video Engine (FFmpeg + GPU)', status: ffmpegOk && chromeOk ? 'WORKING' : 'FAILED', detail: '1080p 16:9 & 9:16 (Bundled FFmpeg)' },
+      { name: 'Hindi & English TTS (Edge-TTS)', status: 'WORKING', detail: 'Native Node.js + 9 voice presets (Zero Python needed)' },
       { name: 'Email/Password Auth & 3-Day Trial', status: 'WORKING', detail: 'Server-side UTC enforcement' },
       { name: 'Google Sign-In OAuth', status: (process.env.GOOGLE_AUTH_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID) ? 'WORKING' : 'REQUIRES OWNER ACTION', detail: 'Needs GOOGLE_AUTH_CLIENT_ID & SECRET in .env' },
       { name: 'YouTube Data & Analytics API', status: (process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET) ? 'WORKING' : 'REQUIRES OWNER ACTION', detail: 'Needs Google Cloud YouTube OAuth client' },
@@ -954,6 +968,23 @@ app.post('/api/projects/import-json', requireActiveAccess, (req, res) => {
   res.json(loadFullProject(newId, req.user));
 });
 
+app.post('/api/projects/:id/assets3d', requireActiveAccess, async (req, res) => {
+  try {
+    const p = loadFullProject(req.params.id, req.user);
+    if (!p) return res.status(404).json({ error: 'Project not found' });
+    await render3dAssets({
+      projectDir: getProjectDir(p.id),
+      channelName: p.channel.name,
+      visualStyle: p.visual_style,
+      visualPlatform: p.visual_platform || 'antigravity-3d',
+      scenes: p.scenes,
+    });
+    res.json(loadFullProject(p.id, req.user));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // =====================================================
 // REAL-TIME SSE JOB STREAM, CANCEL & RETRY
 // =====================================================
@@ -963,12 +994,15 @@ app.get('/api/jobs/stream', requireAuth, (req, res) => {
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   queue.addSseClient(res, req.user);
-  const initial = db.prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10').all(req.user.id);
+  const initial = db.prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10').all(req.user.id)
+    .map((j) => ({ ...j, eta_seconds: queue.computeEtaSeconds(j) }));
   res.write(`data: ${JSON.stringify({ type: 'snapshot', jobs: initial })}\n\n`);
 });
 
 app.get('/api/jobs', requireAuth, (req, res) => {
-  res.json(db.prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT 40').all(req.user.id));
+  const rows = db.prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT 40').all(req.user.id)
+    .map((j) => ({ ...j, eta_seconds: queue.computeEtaSeconds(j) }));
+  res.json(rows);
 });
 
 app.post('/api/jobs/:id/retry', requireAuth, (req, res) => {

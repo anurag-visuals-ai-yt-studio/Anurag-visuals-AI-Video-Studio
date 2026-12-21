@@ -13,9 +13,20 @@ const sseClients = new Set(); // { res, userId }
 let isRunning = false;
 let timer = null;
 
+function computeEtaSeconds(job) {
+  if (!job) return null;
+  if (job.status === 'completed' || job.status === 'cancelled' || job.status === 'failed') return 0;
+  const pct = Number(job.progress || 0);
+  if (pct <= 2) return job.job_type === 'render_long_video' ? 45 : 22;
+  const createdMs = Date.parse((job.created_at || '').replace(' ', 'T') + 'Z');
+  const elapsedSec = Number.isFinite(createdMs) ? Math.max(1, (Date.now() - createdMs) / 1000) : 10;
+  return Math.max(1, Math.round(elapsedSec * ((100 - pct) / pct)));
+}
+
 function broadcastJob(job) {
   if (!job) return;
-  const payload = `data: ${JSON.stringify(job)}\n\n`;
+  const enriched = { ...job, eta_seconds: computeEtaSeconds(job) };
+  const payload = `data: ${JSON.stringify(enriched)}\n\n`;
   for (const client of sseClients) {
     if (!client.userId || client.userId === job.user_id || client.role === 'owner') {
       try { client.res.write(payload); } catch { sseClients.delete(client); }
@@ -184,4 +195,4 @@ function startQueueWorker() {
   setImmediate(processNext);
 }
 
-module.exports = { registerHandler, enqueueJob, cancelJob, retryJob, updateJob, startQueueWorker, addSseClient };
+module.exports = { registerHandler, enqueueJob, cancelJob, retryJob, updateJob, startQueueWorker, addSseClient, computeEtaSeconds };

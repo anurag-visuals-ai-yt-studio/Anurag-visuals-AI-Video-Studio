@@ -797,6 +797,166 @@
         png: canvas.toDataURL('image/png'),
       };
     };
+
+    window.__render3dTransparentAssets = (cfg = {}) => {
+      const isNeon = cfg.visualPlatform === 'gemini-neon';
+      const S = 512;
+      canvas.width = S;
+      canvas.height = S;
+
+      const makeAsset = (id, filename, name, category, drawFn) => {
+        ctx.clearRect(0, 0, S, S);
+        drawFn();
+        return { id, filename, name, category, png: canvas.toDataURL('image/png') };
+      };
+
+      const assets = [];
+
+      // 1. Main 3D Character (Transparent PNG)
+      assets.push(makeAsset('char_main', 'asset_character_main.png', isNeon ? '3D Neon AI Presenter' : '3D Devotee / Presenter Character', 'Character', () => {
+        const cx = S / 2;
+        // Soft floor contact shadow
+        const sg = ctx.createRadialGradient(cx, 455, 8, cx, 455, 110);
+        sg.addColorStop(0, 'rgba(0,0,0,0.48)');
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.ellipse(cx, 455, 110, 26, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 3D Torso / Kurta & Saffron Dhoti with spherical highlight
+        const bodyGrad = ctx.createLinearGradient(cx - 80, 200, cx + 85, 440);
+        bodyGrad.addColorStop(0, isNeon ? '#193b5e' : '#fff8ec');
+        bodyGrad.addColorStop(0.6, isNeon ? '#0f2238' : '#e8d7b8');
+        bodyGrad.addColorStop(1, isNeon ? '#08111d' : '#b89b6d');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 65, 225); ctx.quadraticCurveTo(cx, 205, cx + 65, 225);
+        ctx.lineTo(cx + 84, 380); ctx.quadraticCurveTo(cx, 405, cx - 84, 380); ctx.closePath();
+        ctx.fill();
+        if (isNeon) { ctx.strokeStyle = '#38f8ff'; ctx.lineWidth = 3; ctx.stroke(); }
+
+        // Saffron Angavastram / Sash
+        const sashGrad = ctx.createLinearGradient(cx - 60, 220, cx + 60, 440);
+        sashGrad.addColorStop(0, isNeon ? '#a3ff12' : '#ff9900');
+        sashGrad.addColorStop(1, isNeon ? '#00b4d8' : '#c2410c');
+        ctx.fillStyle = sashGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 48, 225); ctx.lineTo(cx - 18, 225);
+        ctx.lineTo(cx + 58, 375); ctx.lineTo(cx + 22, 382); ctx.closePath();
+        ctx.fill();
+
+        // 3D Head with directional rim light
+        const headGrad = ctx.createRadialGradient(cx - 18, 125, 10, cx, 145, 72);
+        headGrad.addColorStop(0, '#ffd8b8');
+        headGrad.addColorStop(0.7, '#d9996b');
+        headGrad.addColorStop(1, '#7c4523');
+        ctx.fillStyle = headGrad;
+        ctx.beginPath(); ctx.arc(cx, 150, 56, 0, Math.PI * 2); ctx.fill();
+
+        // Hair
+        ctx.fillStyle = '#1a1210';
+        ctx.beginPath(); ctx.arc(cx, 136, 57, Math.PI, 0); ctx.fill();
+
+        // Traditional Tilak
+        ctx.fillStyle = isNeon ? '#a3ff12' : '#ff5500';
+        ctx.fillRect(cx - 4, 118, 8, 22);
+        ctx.fillStyle = '#ffd04a';
+        ctx.beginPath(); ctx.arc(cx, 138, 4, 0, Math.PI * 2); ctx.fill();
+
+        // Folded Namaste Hands
+        ctx.fillStyle = '#e7ae82';
+        ctx.beginPath();
+        ctx.ellipse(cx - 10, 290, 14, 28, 0.22, 0, Math.PI * 2);
+        ctx.ellipse(cx + 10, 290, 14, 28, -0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }));
+
+      // 2. 3D Sacred Temple Architecture (Transparent PNG)
+      assets.push(makeAsset('prop_temple', 'asset_temple_3d.png', '3D Carved Stone Temple', 'Architecture', () => {
+        const cx = S / 2;
+        const sg = ctx.createRadialGradient(cx, 455, 10, cx, 455, 155);
+        sg.addColorStop(0, 'rgba(0,0,0,0.45)');
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.ellipse(cx, 455, 155, 30, 0, 0, Math.PI * 2); ctx.fill();
+
+        const stone = ctx.createLinearGradient(cx - 120, 110, cx + 120, 440);
+        stone.addColorStop(0, isNeon ? '#264653' : '#f4cf8c');
+        stone.addColorStop(0.55, isNeon ? '#122230' : '#c98744');
+        stone.addColorStop(1, isNeon ? '#081018' : '#6c3818');
+        ctx.fillStyle = stone;
+
+        // Shikhara Tiers
+        for (let t = 0; t < 4; t++) {
+          const w = 160 - t * 28;
+          const y = 240 - t * 38;
+          ctx.fillRect(cx - w / 2, y, w, 40);
+        }
+        // Sanctum Base & Pillars
+        ctx.fillRect(cx - 130, 280, 260, 160);
+        ctx.fillStyle = isNeon ? '#040a10' : '#2a0f08';
+        ctx.beginPath(); ctx.arc(cx, 370, 42, Math.PI, 0); ctx.lineTo(cx + 42, 440); ctx.lineTo(cx - 42, 440); ctx.closePath(); ctx.fill();
+
+        // Kalash & Flag
+        const gold = ctx.createRadialGradient(cx - 5, 76, 3, cx, 82, 24);
+        gold.addColorStop(0, '#fff7b0'); gold.addColorStop(1, isNeon ? '#38f8ff' : '#d97706');
+        ctx.fillStyle = gold;
+        ctx.beginPath(); ctx.arc(cx, 82, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(cx - 2, 34, 4, 42);
+        ctx.fillStyle = isNeon ? '#a3ff12' : '#ff6b00';
+        ctx.beginPath(); ctx.moveTo(cx + 2, 34); ctx.lineTo(cx + 62, 50); ctx.lineTo(cx + 2, 64); ctx.closePath(); ctx.fill();
+      }));
+
+      // 3. 3D Brass Diya & Sacred Flame (Transparent PNG)
+      assets.push(makeAsset('prop_diya', 'asset_brass_diya_3d.png', '3D Golden Brass Diya & Flame', 'Prop', () => {
+        const cx = S / 2;
+        const glow = ctx.createRadialGradient(cx, 200, 12, cx, 200, 150);
+        glow.addColorStop(0, isNeon ? 'rgba(56,248,255,0.85)' : 'rgba(255,210,74,0.85)');
+        glow.addColorStop(1, 'rgba(255,140,0,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(cx, 200, 150, 0, Math.PI * 2); ctx.fill();
+
+        const brass = ctx.createLinearGradient(cx - 120, 290, cx + 120, 390);
+        brass.addColorStop(0, '#fff3b0'); brass.addColorStop(0.5, '#f59e0b'); brass.addColorStop(1, '#78350f');
+        ctx.fillStyle = brass;
+        ctx.beginPath();
+        ctx.moveTo(cx - 125, 300);
+        ctx.quadraticCurveTo(cx, 415, cx + 125, 300);
+        ctx.quadraticCurveTo(cx, 330, cx - 125, 300);
+        ctx.fill();
+        ctx.fillRect(cx - 48, 365, 96, 22);
+
+        const flame = ctx.createRadialGradient(cx, 225, 4, cx, 225, 58);
+        flame.addColorStop(0, '#ffffff');
+        flame.addColorStop(0.45, isNeon ? '#38f8ff' : '#ffd04a');
+        flame.addColorStop(1, isNeon ? '#a3ff12' : '#ff5500');
+        ctx.fillStyle = flame;
+        ctx.beginPath();
+        ctx.moveTo(cx, 130);
+        ctx.quadraticCurveTo(cx + 46, 235, cx, 292);
+        ctx.quadraticCurveTo(cx - 46, 235, cx, 130);
+        ctx.fill();
+      }));
+
+      // 4. 3D Sacred Chakra / Energy Orb (Transparent PNG)
+      assets.push(makeAsset('comp_orb', 'asset_sacred_orb_3d.png', isNeon ? '3D Neon Hologram Core' : '3D Divine Energy Chakra', 'Component', () => {
+        const cx = S / 2; const cy = S / 2;
+        const orb = ctx.createRadialGradient(cx - 32, cy - 32, 12, cx, cy, 150);
+        orb.addColorStop(0, '#ffffff');
+        orb.addColorStop(0.35, isNeon ? '#38f8ff' : '#ffd04a');
+        orb.addColorStop(0.8, isNeon ? '#0ea5e9' : '#ea580c');
+        orb.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = orb;
+        ctx.beginPath(); ctx.arc(cx, cy, 150, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = isNeon ? '#a3ff12' : '#fff3b0';
+        ctx.lineWidth = 6;
+        for (let r of [110, 155, 195]) {
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        }
+      }));
+
+      return assets;
+    };
   </script>
 </body>
 </html>
