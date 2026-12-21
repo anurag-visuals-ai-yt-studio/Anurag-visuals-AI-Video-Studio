@@ -1,0 +1,49 @@
+{
+  "name": "anurag-bhakti-ai-studio",
+  "version": "1.0.0",
+  "description": "ANURAG VISUALS - Universal AI Video Automation Studio",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "node backend/server.js",
+    "test": "node tests/run_tests.js",
+    "build:win": "electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.anuragvisuals.bhaktistudio",
+    "productName": "ANURAG VISUALS - Bhakti AI Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "backend/**/*",
+      "public/**/*",
+      "electron/**/*",
+      "data/logos/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "public/icons/icon-512.png",
+      "target": [
+        "portable"
+      ]
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "puppeteer-core": "^26.3.0",
+    "razorpay": "^2.9.8"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

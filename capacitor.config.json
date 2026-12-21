@@ -1,0 +1,16 @@
+{
+  "appId": "com.anuragvisuals.aiytstudio",
+  "appName": "Anurag Visuals AI YT Studio",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#0D0908",
+      "showSpinner": false
+    }
+  }
+}

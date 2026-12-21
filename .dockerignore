@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+node_modules
+android
+ios
+data
+tests
+logs
+*.log
+electron

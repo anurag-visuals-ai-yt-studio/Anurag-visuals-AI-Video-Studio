@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:," />
+  <title>Bhakti AI Studio Multi-Layer Renderer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { background: #000; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script>
+    // Dual-Style Animated Renderer:
+    // 1. "papercraft"   -> Realistic 3D Multilayer Paper Craft Animation (fibrous grain, dimensional drop shadows, saffron/gold depth planes!)
+    // 2. "infotainment" -> Dark-mode 3D+2D Hybrid Motion Graphics (neon lime-green #A3FF12 & white HUD overlays, kinetic Hindi typography!)
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    let state = null;
+    let logoImg = null;
+    let paperPattern = null;
+    const customImgs = {};
+
+    function createPaperGrainPattern() {
+      const p = document.createElement('canvas');
+      p.width = 160; p.height = 160;
+      const pc = p.getContext('2d');
+      pc.fillStyle = 'rgba(255,248,235,0)';
+      pc.fillRect(0, 0, 160, 160);
+      for (let i = 0; i < 1200; i++) {
+        const x = Math.random() * 160;
+        const y = Math.random() * 160;
+        pc.fillStyle = Math.random() > 0.5 ? 'rgba(255,250,240,0.08)' : 'rgba(60,30,10,0.07)';
+        pc.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      }
+      return ctx.createPattern(p, 'repeat');
+    }
+
+    function loadImage(src) {
+      return new Promise((res) => {
+        if (!src) return res(null);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => res(img);
+        img.onerror = () => res(null);
+        img.src = src;
+      });
+    }
+
+    window.__initStudioRenderer = async (cfg) => {
+      state = cfg;
+      canvas.width = cfg.width;
+      canvas.height = cfg.height;
+      paperPattern = createPaperGrainPattern();
+      if (cfg.logoUrl) logoImg = await loadImage(cfg.logoUrl);
+      for (const sc of (cfg.scenes || [])) {
+        if (sc.custom_asset_url) {
+          customImgs[sc.scene_number] = await loadImage(sc.custom_asset_url);
+        }
+      }
+      return true;
+    };
+
+    function drawRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawLogo(W, H, pos, size, opts = {}) {
+      if (!logoImg) return;
+      const t = opts.t || 0;
+      const opacity = opts.opacity ?? 1.0;
+      const anim = opts.animation || 'none';
+      const m = Math.round(W * 0.032);
+      let x = W - size - m, y = m;
+      if (pos === 'top-left') { x = m; y = m; }
+      else if (pos === 'bottom-left') { x = m; y = H - size - m; }
+      else if (pos === 'bottom-right') { x = W - size - m; y = H - size - m; }
+      else if (pos === 'center') { x = (W - size) / 2; y = (H - size) / 2; }
+
+      let scale = 1.0;
+      let dy = 0;
+      if (anim === 'pulse') scale = 1.0 + Math.sin(t * 3.5) * 0.06;
+      else if (anim === 'float') dy = Math.sin(t * 2.2) * 8;
+      else if (anim === 'zoom-in') scale = Math.min(1.0, 0.5 + t * 0.5);
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.05, Math.min(1.0, opacity));
+      ctx.translate(x + size / 2, y + size / 2 + dy);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = 'rgba(255, 160, 20, 0.55)';
+      ctx.shadowBlur = 22;
+      ctx.drawImage(logoImg, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+
+    function drawPaperCutMountain(yBase, amp, color, shadowY, phase, W, H) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(22, 8, 2, 0.42)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = shadowY;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-80, H + 40);
+      for (let x = -80; x <= W + 80; x += 60) {
+        const wave = Math.sin(x * 0.006 + phase) * amp + Math.cos(x * 0.015 + phase * 1.4) * (amp * 0.38);
+        ctx.lineTo(x, yBase - Math.abs(wave));
+      }
+      ctx.lineTo(W + 80, H + 40);
+      ctx.closePath();
+      ctx.fill();
+      if (paperPattern) { ctx.fillStyle = paperPattern; ctx.fill(); }
+      ctx.restore();
+    }
+
+    function drawTempleSilhouette(cx, baseY, scale, color, W) {
+      ctx.save();
+      ctx.translate(cx, baseY);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = 'rgba(20, 6, 2, 0.5)';
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = -4;
+      ctx.fillStyle = color;
+
+      // Stepped plinth
+      ctx.fillRect(-190, -40, 380, 40);
+      ctx.fillRect(-150, -76, 300, 36);
+      // Sanctum walls
+      ctx.fillRect(-118, -195, 236, 119);
+      // Glowing arched doorway cutout
+      ctx.save();
+      ctx.fillStyle = '#FFD060';
+      ctx.shadowColor = '#FFAE22';
+      ctx.shadowBlur = 35;
+      ctx.beginPath();
+      ctx.moveTo(-34, -76);
+      ctx.lineTo(-34, -148);
+      ctx.arc(0, -148, 34, Math.PI, 0);
+      ctx.lineTo(34, -76);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // Nagara Shikhara tiers
+      for (let i = 0; i < 6; i++) {
+        const tw = 220 - i * 32;
+        ctx.fillRect(-tw / 2, -225 - i * 32, tw, 34);
+      }
+      // Corner urushringas
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s * 105 - 26, -195);
+        ctx.lineTo(s * 105, -280);
+        ctx.lineTo(s * 105 + 26, -195);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Amalaka + Kalasha + Saffron Flag
+      ctx.beginPath();
+      ctx.ellipse(0, -412, 36, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-16, -424);
+      ctx.lineTo(0, -468);
+      ctx.lineTo(16, -424);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FF6B00';
+      ctx.fillRect(-2, -520, 4, 54);
+      ctx.beginPath();
+      ctx.moveTo(2, -518);
+      ctx.lineTo(54, -502);
+      ctx.lineTo(2, -486);
+      ctx.closePath();
+      ctx.fill();
+
+      if (paperPattern) {
+        ctx.fillStyle = paperPattern;
+        ctx.fillRect(-200, -480, 400, 480);
+      }
+      ctx.restore();
+    }
+
+    function drawDevoteePaperCut(x, baseY, scale, t) {
+      ctx.save();
+      ctx.translate(x, baseY);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = 'rgba(18, 6, 2, 0.55)';
+      ctx.shadowBlur = 18;
+      // Subtle breathing bob
+      const bob = Math.sin(t * 2.5) * 3;
+      ctx.translate(0, bob);
+      // Saffron dhoti
+      ctx.fillStyle = '#E85D04';
+      ctx.beginPath();
+      ctx.moveTo(-26, -72);
+      ctx.lineTo(26, -72);
+      ctx.lineTo(34, 0);
+      ctx.lineTo(-34, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Cream kurta
+      ctx.fillStyle = '#FFF3DC';
+      ctx.beginPath();
+      ctx.moveTo(-30, -148);
+      ctx.lineTo(30, -148);
+      ctx.lineTo(28, -68);
+      ctx.lineTo(-28, -68);
+      ctx.closePath();
+      ctx.fill();
+      // Folded namaskar arms
+      ctx.fillStyle = '#D99B66';
+      ctx.beginPath();
+      ctx.arc(16, -124, 12, 0, Math.PI * 2);
+      ctx.fill();
+      // Head + hair
+      ctx.beginPath();
+      ctx.arc(0, -172, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1D1714';
+      ctx.beginPath();
+      ctx.arc(-2, -176, 19, Math.PI, Math.PI * 2.1);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPaperCraftScene(W, H, t, sc, isPortrait) {
+      const p = Math.max(0, Math.min(1, (t - sc.start_time) / Math.max(0.1, sc.end_time - sc.start_time)));
+      const seed = (sc.scene_number || 1) + (sc.variant_seed || 0) * 1.7;
+      // Smooth dynamic camera pan & zoom (never static!)
+      const panX = Math.sin(t * 0.42 + seed) * (isPortrait ? 38 : 65);
+      const zoom = 1.0 + p * 0.11 + Math.sin(t * 0.8) * 0.015;
+
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W / 2, -H / 2);
+
+      // Layer 1: Warm Morning / Golden Spiritual Sky Paper
+      const palettes = [
+        ['#FBE6BA', '#F5AF5A', '#C85E1E'],
+        ['#CBE8FB', '#F7CFA0', '#CF6C28'],
+        ['#FFE3AC', '#F29F3E', '#9C2D1B'],
+        ['#E8D0B3', '#E88B38', '#7D2016'],
+      ];
+      const pal = palettes[(sc.scene_number || 1) % palettes.length];
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, pal[0]);
+      sky.addColorStop(0.55, pal[1]);
+      sky.addColorStop(1, pal[2]);
+      ctx.fillStyle = sky;
+      ctx.fillRect(-60, -60, W + 120, H + 120);
+
+      // Layer 2: Layered Concentric Sun / Mandala Paper Cutout
+      const sunX = W * 0.5 + panX * 0.25;
+      const sunY = isPortrait ? H * 0.34 : H * 0.38;
+      for (let i = 3; i >= 1; i--) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(130, 50, 0, 0.25)';
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = i === 1 ? '#FFF5CC' : (i === 2 ? 'rgba(255,214,102,0.72)' : 'rgba(255,158,44,0.42)');
+        const r = (isPortrait ? 140 : 175) * i * (0.85 + Math.sin(t * 1.4 + i) * 0.03);
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Rotating geometric paper lotus rays
+      ctx.save();
+      ctx.translate(sunX, sunY);
+      ctx.rotate(t * 0.12);
+      ctx.fillStyle = 'rgba(255, 240, 178, 0.22)';
+      for (let k = 0; k < 12; k++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-22, -Math.max(W, H) * 0.55);
+        ctx.lineTo(22, -Math.max(W, H) * 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Layer 3: Paper Cut Clouds
+      for (let c = 0; c < 4; c++) {
+        const cx = ((t * (16 + c * 4) + c * 390) % (W + 320)) - 160;
+        const cy = (isPortrait ? 210 : 120) + c * 52;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 248, 232, 0.85)';
+        ctx.shadowColor = 'rgba(120, 60, 20, 0.18)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+        ctx.arc(cx + 38, cy - 12, 36, 0, Math.PI * 2);
+        ctx.arc(cx + 76, cy, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Layer 4: Multi-Plane Stacked Paper Mountains
+      drawPaperCutMountain(H * (isPortrait ? 0.60 : 0.68), 85, '#B65B2A', -8, seed, W, H);
+      drawPaperCutMountain(H * (isPortrait ? 0.66 : 0.74), 68, '#8C361A', -10, seed + 1.8, W, H);
+
+      // Optional Custom Uploaded Scene Asset blended seamlessly in center frame!
+      const cust = customImgs[sc.scene_number];
+      if (cust) {
+        const cw = Math.min(W * 0.78, cust.width);
+        const ch = (cust.height / cust.width) * cw;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 32;
+        ctx.drawImage(cust, W / 2 - cw / 2 + panX * 0.35, H * 0.48 - ch / 2, cw, ch);
+        ctx.restore();
+      } else {
+        // Layer 5: Handcrafted Ancient Temple Cutout
+        const tScale = isPortrait ? 1.15 : 1.05;
+        drawTempleSilhouette(W * 0.5 - panX * 0.3, H * (isPortrait ? 0.72 : 0.84), tScale, '#5C1E14', W);
+
+        // Layer 6: Consistent Devotee Silhouette praying in foreground parallax
+        const devX = W * (isPortrait ? 0.28 : 0.30) + panX * 0.65;
+        drawDevoteePaperCut(devX, H * (isPortrait ? 0.76 : 0.88), isPortrait ? 1.05 : 0.92, t);
+      }
+
+      // Layer 7: Foreground Dark Maroon Paper Cutout Arch & Floor Rim
+      drawPaperCutMountain(H * (isPortrait ? 0.82 : 0.90), 34, '#3B110D', -12, seed + 3.1, W, H);
+
+      // Layer 7B: Script-Matched Animated 3D-Shaded Spiritual Objects & Explanation Props!
+      drawScriptMatchedProps(W, H, t, sc, isPortrait);
+
+      // Layer 8: Floating Golden Spiritual Dust / Marigold Particles
+      for (let i = 0; i < 42; i++) {
+        const px = ((i * 197.3 + Math.sin(t * 0.9 + i) * 40 + panX) % (W + 60) + W + 60) % (W + 60) - 30;
+        const py = ((H - ((t * (28 + (i % 5) * 10) + i * 73) % (H + 60))));
+        const pr = 2.5 + (i % 4) * 1.8;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 224, 110, 0.78)' : 'rgba(255, 162, 42, 0.58)';
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawInfotainmentScene(W, H, t, sc, isPortrait, showHudText = true) {
+      // Dark-mode 3D+2D hybrid infotainment motion graphics (Neon Lime #A3FF12 & White HUD!)
+      ctx.fillStyle = '#090D12';
+      ctx.fillRect(0, 0, W, H);
+
+      const bg = ctx.createRadialGradient(W / 2, H * 0.44, 30, W / 2, H * 0.44, Math.max(W, H) * 0.65);
+      bg.addColorStop(0, '#13241C');
+      bg.addColorStop(1, '#070A0E');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle glowing grid lines
+      ctx.strokeStyle = 'rgba(163, 255, 18, 0.08)';
+      ctx.lineWidth = 1.5;
+      const step = isPortrait ? 72 : 84;
+      const off = (t * 22) % step;
+      for (let x = off; x < W; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = off; y < H; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Rotating HUD rings
+      const cx = W / 2, cy = H * (isPortrait ? 0.42 : 0.44);
+      const R = isPortrait ? 210 : 185;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.35);
+      ctx.strokeStyle = '#A3FF12';
+      ctx.lineWidth = 5;
+      ctx.setLineDash([70, 32]);
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(-t * 0.8);
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([18, 22]);
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Central kinetic scene badge (hidden behind thumbnail headline text!)
+      if (showHudText) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#A3FF12';
+        ctx.font = `900 ${isPortrait ? 38 : 32}px "Segoe UI", sans-serif`;
+        ctx.fillText(`SCENE ${String(sc.scene_number).padStart(2, '0')} • ${state.channelName.toUpperCase()}`, cx, cy - 30);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${isPortrait ? 44 : 40}px "Nirmala UI", sans-serif`;
+        const sn = (sc.camera_move || '').slice(0, 28);
+        ctx.fillText(sn, cx, cy + 32);
+        ctx.restore();
+      }
+
+      // Glowing corner HUD brackets
+      ctx.strokeStyle = '#A3FF12';
+      ctx.lineWidth = 4;
+      const m = 42, l = 48;
+      [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]].forEach(([x,y,sx,sy])=>{
+        ctx.beginPath(); ctx.moveTo(x+sx*l,y); ctx.lineTo(x,y); ctx.lineTo(x,y+sy*l); ctx.stroke();
+      });
+    }
+
+    function drawSubtitles(W, H, t, timing, isPortrait, style) {
+      if (!timing || !timing.segments) return;
+      let seg = null;
+      for (const s of timing.segments) {
+        if (t >= s.start - 0.1 && t <= s.end + 0.35) { seg = s; break; }
+      }
+      if (!seg || !seg.words || !seg.words.length) return;
+      const chunkSz = isPortrait ? 7 : 11;
+      let chunk = seg.words.slice(0, chunkSz);
+      for (let i = 0; i < seg.words.length; i += chunkSz) {
+        const ch = seg.words.slice(i, i + chunkSz);
+        if (t >= ch[0].start - 0.1 && t <= ch[ch.length - 1].end + 0.35) { chunk = ch; break; }
+      }
+      const mid = Math.ceil(chunk.length / 2);
+      const lines = chunk.length > (isPortrait ? 4 : 6) ? [chunk.slice(0, mid), chunk.slice(mid)] : [chunk];
+
+      ctx.save();
+      const fSize = isPortrait ? 48 : 42;
+      ctx.font = `bold ${fSize}px "Nirmala UI", "Mangal", sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      const lineGap = fSize + 18;
+      const baseY = isPortrait ? H * 0.80 : H * 0.84;
+
+      const widths = lines.map((ln) => ln.reduce((a, w, i) => a + ctx.measureText(w.text + (i < ln.length - 1 ? ' ' : '')).width, 0));
+      const maxW = Math.max(...widths) + 18;
+      const padX = 46, padY = 22;
+      const boxH = lines.length * lineGap + padY * 2 - 14;
+      const boxY = baseY - fSize / 2 - padY;
+
+      ctx.fillStyle = style === 'infotainment' ? 'rgba(9,13,18,0.82)' : 'rgba(26,10,4,0.72)';
+      drawRoundRect(W / 2 - maxW / 2 - padX, boxY, maxW + padX * 2, boxH, 22);
+      ctx.fill();
+      if (style === 'infotainment') {
+        ctx.strokeStyle = 'rgba(163,255,18,0.6)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      const hiColor = style === 'infotainment' ? '#A3FF12' : '#FFD04A';
+      lines.forEach((ln, li) => {
+        const cy = baseY + li * lineGap;
+        let x = W / 2 - widths[li] / 2;
+        ln.forEach((w, wi) => {
+          const active = t >= w.start - 0.05 && t <= w.end + 0.12;
+          ctx.globalAlpha = t >= w.start - 0.08 ? 1.0 : 0.45;
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(12,6,2,0.92)';
+          ctx.strokeText(w.text, x, cy);
+          ctx.fillStyle = active ? hiColor : '#FFFFFF';
+          ctx.fillText(w.text, x, cy);
+          x += ctx.measureText(w.text + (wi < ln.length - 1 ? ' ' : '')).width;
+        });
+      });
+      ctx.restore();
+    }
+
+    window.__renderFrame = (t, quality = 0.88) => {
+      const W = state.width, H = state.height;
+      const isPortrait = H > W;
+      const scenes = state.scenes || [];
+      let sc = scenes[0] || { scene_number: 1, start_time: 0, end_time: 10 };
+      for (const s of scenes) {
+        if (t >= s.start_time && t <= s.end_time) { sc = s; break; }
+      }
+      const effStyle = sc.visual_style_override || state.visualStyle || 'papercraft';
+
+      // Route across all 16 supported visual style renderers
+      if (['infographic', '3d-motion', '2d-motion', 'minimalist'].includes(effStyle)) {
+        drawInfotainmentScene(W, H, t, sc, isPortrait, true, effStyle);
+      } else if (['3d-xray', '3d-cutaway', 'anatomical'].includes(effStyle)) {
+        drawTechnicalXRayScene(W, H, t, sc, isPortrait, effStyle);
+      } else {
+        drawPaperCraftScene(W, H, t, sc, isPortrait, effStyle);
+      }
+
+      // Per-scene custom overlay text if added in Manual Editor
+      if (sc.overlay_text) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.62)';
+        drawRoundRect(W * 0.08, H * 0.14, W * 0.84, 72, 16);
+        ctx.fill();
+        ctx.fillStyle = '#FFD04A';
+        ctx.font = 'bold 34px "Nirmala UI", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(sc.overlay_text, W / 2, H * 0.14 + 36);
+        ctx.restore();
+      }
+
+      // Subtle top topic / visual platform badge on long videos
+      if (!isPortrait) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(18,8,4,0.62)';
+        drawRoundRect(36, 30, Math.min(920, W * 0.62), 56, 28);
+        ctx.fill();
+        ctx.fillStyle = ['infographic','3d-motion'].includes(effStyle) ? '#A3FF12' : (['3d-xray','anatomical'].includes(effStyle) ? '#38BDF8' : '#FFD04A');
+        ctx.font = 'bold 23px "Nirmala UI", sans-serif';
+        ctx.textBaseline = 'middle';
+        const platLabel = state.visualPlatform || 'antigravity-3d';
+        ctx.fillText(`${state.channelName}  •  Scene ${sc.scene_number} (${effStyle} | ${platLabel})`, 62, 58);
+        ctx.restore();
+      }
+
+      // 3-SECOND VIRAL HOOK on EVERY Short (0.0s - 3.0s)
+      if (state.isShort && t <= 3.15) {
+        ctx.save();
+        const hp = Math.min(1, t / 0.35) * (t > 2.65 ? Math.max(0, (3.15 - t) / 0.5) : 1);
+        ctx.globalAlpha = hp;
+        const pulse = 1 + Math.sin(t * 9) * 0.025;
+        ctx.translate(W / 2, H * 0.19);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = 'rgba(185, 28, 28, 0.90)';
+        drawRoundRect(-W * 0.43, -72, W * 0.86, 144, 24);
+        ctx.fill();
+        ctx.strokeStyle = '#FFD04A'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.fillStyle = '#FFD04A';
+        ctx.font = '900 28px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('⚡ 3-SECOND VIRAL HOOK', 0, -34);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 34px "Nirmala UI", sans-serif';
+        const hk = (state.hookText || sc.narration_text || '').slice(0, 44);
+        ctx.fillText(hk, 0, 18);
+        ctx.restore();
+      }
+
+      // Animated Explanation Concept Callout matching Voiceover (shown subtly on scenes after hook)
+      if (!state.isShort || t > 3.2) {
+        const keyWords = String(sc.narration_text || '').split(/\s+/).slice(0, 5).join(' ');
+        if (keyWords) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 9, 6, 0.62)';
+          const bx = isPortrait ? W * 0.07 : 36;
+          const by = isPortrait ? 180 : 100;
+          const bw = isPortrait ? W * 0.68 : 540;
+          drawRoundRect(bx, by, bw, 50, 14);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 208, 74, 0.5)'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#FFE8A3';
+          ctx.font = 'bold 23px "Nirmala UI", sans-serif';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`💡 ${keyWords}...`, bx + 18, by + 25);
+          ctx.restore();
+        }
+      }
+
+      // Controlled Video Branding: Watermark ONLY if user enabled watermarkEnabled, plus optional Intro/Outro logo!
+      const total = state.totalDuration || 30;
+      const inIntro = state.introLogo && t <= 2.8;
+      const inOutro = state.outroLogo && t >= total - 3.0;
+      if (inIntro || inOutro) {
+        drawLogo(W, H, 'center', isPortrait ? 340 : 320, { t, opacity: 1.0, animation: 'pulse' });
+      } else if (state.watermarkEnabled) {
+        drawLogo(W, H, state.logoPosition || 'top-right', state.logoSize || (isPortrait ? 132 : 120), {
+          t, opacity: state.logoOpacity ?? 1.0, animation: state.logoAnimation || 'none',
+        });
+      }
+      drawSubtitles(W, H, t, state.timing, isPortrait, effStyle);
+      if (t > total - 1.0) {
+        ctx.fillStyle = `rgba(10,5,2,${Math.min(1, (t - (total - 1.0))).toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      return canvas.toDataURL('image/jpeg', quality);
+    };
+
+    function detectSceneProps(text) {
+      const s = String(text || '');
+      return {
+        hasMoon: /चंद्र|चाँद|सोम|शशि|moon/i.test(s),
+        hasShiva: /शिव|महादेव|शंकर|भोले|नीलकंठ|लिंग|shiva/i.test(s),
+        hasTrishul: /त्रिशूल|डमरू|शक्ति|trishul/i.test(s),
+        hasBell: /घंटी|घंटा|नाद|शंख|bell/i.test(s),
+        hasDiya: /दीपक|आरती|अग्नि|प्रकाश|दीया|jyoti|lamp/i.test(s),
+        hasParikrama: /परिक्रमा|प्रदक्षिणा|दाईं|चक्कर|पृथ्वी|सूर्य|घूम/i.test(s),
+        hasMantra: /मंत्र|ॐ|गीता|श्लोक|ध्यान|योग|ज्ञान/i.test(s),
+      };
+    }
+
+    function drawScriptMatchedProps(W, H, t, sc, isPortrait) {
+      const props = detectSceneProps(sc.narration_text);
+      const px = W * (isPortrait ? 0.76 : 0.80);
+      const py = H * (isPortrait ? 0.34 : 0.44);
+
+      // 3D-shaded glowing Crescent Moon (clean Bezier crescent without punching background!)
+      if (props.hasMoon) {
+        ctx.save();
+        ctx.translate(W * (isPortrait ? 0.20 : 0.16), H * (isPortrait ? 0.28 : 0.26) + Math.sin(t * 1.8) * 10);
+        ctx.shadowColor = 'rgba(255, 240, 170, 0.95)';
+        ctx.shadowBlur = 28;
+        ctx.fillStyle = '#FFF6C8';
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, -Math.PI * 0.42, Math.PI * 0.42, true);
+        ctx.bezierCurveTo(22, 18, 22, -18, 38 * Math.cos(-Math.PI * 0.42), 38 * Math.sin(-Math.PI * 0.42));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3D-shaded Shiva Lingam + Tripundra + Halo inside glowing aura
+      if (props.hasShiva) {
+        ctx.save();
+        ctx.translate(px, py + 45 + Math.sin(t * 1.5) * 6);
+        const aura = ctx.createRadialGradient(0, -10, 8, 0, -10, 92);
+        aura.addColorStop(0, 'rgba(255, 214, 90, 0.65)');
+        aura.addColorStop(1, 'rgba(255, 130, 0, 0)');
+        ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -10, 92, 0, Math.PI * 2); ctx.fill();
+        // Peetham pedestal
+        ctx.fillStyle = '#D49A2A';
+        drawRoundRect(-46, 22, 92, 22, 8); ctx.fill();
+        // Dark granite Lingam
+        const lg = ctx.createLinearGradient(-24, -40, 24, 24);
+        lg.addColorStop(0, '#443B48'); lg.addColorStop(0.5, '#1D1820'); lg.addColorStop(1, '#120E14');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(0, -28, 24, Math.PI, 0); ctx.lineTo(24, 22); ctx.lineTo(-24, 22); ctx.closePath(); ctx.fill();
+        // White Tripundra + Bindu
+        ctx.fillStyle = '#FFF7DB';
+        for (let k = -1; k <= 1; k++) ctx.fillRect(-16, -12 + k * 7, 32, 3);
+        ctx.fillStyle = '#FF4500'; ctx.beginPath(); ctx.arc(0, -10, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Animated Golden Trishul
+      if (props.hasTrishul) {
+        ctx.save();
+        ctx.translate(px + (props.hasShiva ? 75 : 0), py + Math.cos(t * 2.0) * 8);
+        ctx.strokeStyle = '#FFD04A'; ctx.lineWidth = 6; ctx.shadowColor = '#FF9900'; ctx.shadowBlur = 16;
+        ctx.beginPath(); ctx.moveTo(0, 72); ctx.lineTo(0, -56); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-26, -24); ctx.quadraticCurveTo(-28, 6, 0, 8); ctx.quadraticCurveTo(28, 6, 26, -24); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Swinging Brass Temple Bell (Ghanta)
+      if (props.hasBell) {
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.12);
+        ctx.rotate(Math.sin(t * 5.2) * 0.16);
+        ctx.strokeStyle = '#D49A2A'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 42); ctx.stroke();
+        ctx.fillStyle = '#F2B830';
+        ctx.beginPath(); ctx.moveTo(-22, 76); ctx.quadraticCurveTo(-18, 42, 0, 40); ctx.quadraticCurveTo(18, 42, 22, 76); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      // Flickering Golden Oil Diya
+      if (props.hasDiya || !props.hasShiva) {
+        const dx = W * (isPortrait ? 0.78 : 0.86);
+        const dy = H * (isPortrait ? 0.72 : 0.84);
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.fillStyle = '#B45309';
+        ctx.beginPath(); ctx.moveTo(-28, 0); ctx.quadraticCurveTo(0, 22, 28, 0); ctx.closePath(); ctx.fill();
+        const fScale = 0.9 + Math.sin(t * 14) * 0.15;
+        ctx.scale(fScale, fScale);
+        ctx.fillStyle = '#FFD94A'; ctx.shadowColor = '#FF8800'; ctx.shadowBlur = 22;
+        ctx.beginPath(); ctx.moveTo(0, -34); ctx.quadraticCurveTo(14, -10, 0, 0); ctx.quadraticCurveTo(-14, -10, 0, -34); ctx.fill();
+        ctx.restore();
+      }
+
+      // Rotating Clockwise Parikrama / Solar Orbit Ring
+      if (props.hasParikrama) {
+        ctx.save();
+        ctx.translate(W * 0.5, H * (isPortrait ? 0.54 : 0.62));
+        ctx.scale(1, 0.42);
+        ctx.rotate(t * 1.1);
+        ctx.strokeStyle = 'rgba(255, 215, 80, 0.85)';
+        ctx.lineWidth = 6; ctx.setLineDash([42, 22]);
+        ctx.beginPath(); ctx.arc(0, 0, isPortrait ? 220 : 280, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Glowing ॐ Sacred Symbol
+      if (props.hasMantra) {
+        ctx.save();
+        ctx.translate(px, py - 30 + Math.sin(t * 1.6) * 8);
+        ctx.fillStyle = '#FFD86B'; ctx.shadowColor = '#FF8800'; ctx.shadowBlur = 26;
+        ctx.font = 'bold 82px "Nirmala UI", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('ॐ', 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function drawTechnicalXRayScene(W, H, t, sc, isPortrait, style) {
+      const isAnat = style === 'anatomical';
+      const isCut = style === '3d-cutaway';
+      ctx.fillStyle = isCut ? '#17110C' : '#06111E';
+      ctx.fillRect(0, 0, W, H);
+      const accent = isAnat ? '#F472B6' : (isCut ? '#FBBF24' : '#38BDF8');
+      ctx.strokeStyle = isCut ? 'rgba(251,191,36,0.12)' : 'rgba(56,189,248,0.12)';
+      ctx.lineWidth = 1.5;
+      for (let x = (t * 18) % 64; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = (t * 18) % 64; y < H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      // Rotating 3D wireframe architectural/anatomical rings
+      const cx = W / 2, cy = H * 0.45;
+      ctx.save();
+      ctx.translate(cx, cy);
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate(t * (0.25 + i * 0.1));
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.72 - i * 0.14;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-140 - i * 32, -140 - i * 32, (140 + i * 32) * 2, (140 + i * 32) * 2);
+        ctx.restore();
+      }
+      // Wireframe temple / spine cross-section
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.moveTo(-120, 140); ctx.lineTo(-120, -40); ctx.lineTo(0, -180); ctx.lineTo(120, -40); ctx.lineTo(120, 140); ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // High-CTR 1280x720 16:9 Thumbnail Generator (3 distinct visual variations!)
+    window.__renderThumbnail = (opts) => {
+      const W = 1280, H = 720;
+      canvas.width = W; canvas.height = H;
+      const v = opts.variant || 1;
+      const fakeSc = { scene_number: v, start_time: 0, end_time: 10, variant_seed: v * 2 };
+      if (opts.visualStyle === 'infotainment' || v === 3) {
+        drawInfotainmentScene(W, H, 1.5, fakeSc, false, false);
+      } else {
+        drawPaperCraftScene(W, H, v * 0.8, fakeSc, false);
+      }
+      // Strong cinematic contrast scrim
+      const g = ctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, 'rgba(30,6,8,0.92)');
+      g.addColorStop(0.58, 'rgba(42,10,10,0.45)');
+      g.addColorStop(1, 'rgba(18,6,4,0.18)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crisp border
+      ctx.strokeStyle = v === 3 ? '#A3FF12' : '#FFD04A';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, W - 28, H - 28);
+
+      // Logo (white bg already removed!)
+      drawLogo(W, H, opts.logoPosition || 'top-right', 160);
+
+      // 2-5 words bold readable Hindi text
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const head = opts.headline || 'अद्भुत सनातन रहस्य!';
+      ctx.font = '900 94px "Nirmala UI", "Mangal", sans-serif';
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = '#1E0507';
+      ctx.shadowColor = 'rgba(0,0,0,0.92)';
+      ctx.shadowBlur = 22;
+      // Wrap cleanly to 2 lines if needed
+      const words = head.split(/\s+/);
+      const l1 = words.slice(0, Math.ceil(words.length / 2)).join(' ');
+      const l2 = words.slice(Math.ceil(words.length / 2)).join(' ');
+      ctx.strokeText(l1, 74, 265);
+      const tg = ctx.createLinearGradient(0, 200, 0, 320);
+      tg.addColorStop(0, v === 3 ? '#EFFF9E' : '#FFF7C2');
+      tg.addColorStop(1, v === 3 ? '#A3FF12' : '#FF9900');
+      ctx.fillStyle = tg;
+      ctx.fillText(l1, 74, 265);
+      if (l2) {
+        ctx.strokeText(l2, 74, 385);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(l2, 74, 385);
+      }
+
+      if (opts.subText) {
+        ctx.font = 'bold 40px "Nirmala UI", sans-serif';
+        ctx.fillStyle = v === 3 ? '#A3FF12' : '#FFD04A';
+        ctx.fillText(opts.subText, 78, 500);
+      }
+      ctx.font = 'bold 30px Georgia, serif';
+      ctx.fillStyle = '#FFF3DC';
+      ctx.fillText(opts.channelName.toUpperCase(), 78, 615);
+      ctx.restore();
+
+      return {
+        jpg: canvas.toDataURL('image/jpeg', 0.94),
+        png: canvas.toDataURL('image/png'),
+      };
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+services:
+  studio:
+    build: .
+    ports:
+      - "4200:4200"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

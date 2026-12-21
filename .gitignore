@@ -1,0 +1,29 @@
+# Secrets & Environment (NEVER commit!)
+.env
+.env.*
+!.env.example
+data/.master.key
+android/release.keystore
+*.jks
+*.keystore
+
+# Local Runtime Data, Databases & Private Assets
+data/
+__pycache__/
+**/__pycache__/
+*.pyc
+logs/
+*.log
+tests/tmp_qa*
+
+# Dependencies & Build Caches
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+ios/App/Pods/
+.capacitor/
+logs/
+*.log
+tests/tmp_qa*

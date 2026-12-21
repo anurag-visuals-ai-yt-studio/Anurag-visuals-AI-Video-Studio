@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FF6B00" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Anurag Visuals AI YT Studio — AI YouTube Video Automation Platform</title>
+  <meta name="description" content="Anurag Visuals AI YT Studio is a cross-platform AI YouTube video automation software for Hindi & English script analysis, 3D/paper craft video rendering, voiceover sync, thumbnails, Shorts, and scheduled publishing." />
+  <link rel="canonical" href="/" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <meta property="og:title" content="Anurag Visuals AI YT Studio" />
+  <meta property="og:image" content="/assets/brand_logo.png" />
+  <link rel="stylesheet" href="/css/studio.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Anurag Visuals AI YT Studio",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Windows, Android, iOS, Web",
+    "offers": { "@type": "Offer", "price": "5999", "priceCurrency": "INR" }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/brand_logo.png" alt="Anurag Visuals AI YT Studio" />
+      <div>
+        <h1>ANURAG VISUALS AI YT STUDIO</h1>
+        <span id="headerSub">Universal AI Video Creation & YouTube Automation</span>
+      </div>
+    </div>
+    <div class="top-actions" id="topActionsPublic">
+      <button id="btnThemeToggle" title="Toggle Dark/Light Theme">🌓</button>
+      <button onclick="openAuthModal('login')">Log In</button>
+      <button class="primary" onclick="openAuthModal('signup')">Start 3-Day Free Trial</button>
+    </div>
+    <div class="top-actions" id="topActionsApp" style="display:none;">
+      <select id="channelSelect" style="width:auto;min-width:165px;" aria-label="Select Channel"></select>
+      <span id="trialPill" class="badge">Trial</span>
+      <button class="gold" onclick="openUpgradeModal()">💎 Upgrade</button>
+      <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+      <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+      <button id="btnThemeToggleApp" title="Toggle Theme">🌓</button>
+      <button id="btnAdminNav" class="lime" style="display:none;" onclick="switchTab('admin')">🛡 Admin</button>
+      <button id="btnUserBadge" style="padding:5px 10px;" onclick="switchTab('account')">
+        <img id="userAvatar" class="avatar" src="/assets/brand_logo.png" alt="User" />
+        <span id="userNameLabel">Account</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- PUBLIC FIRST-TIME VISITOR LANDING VIEW (ZERO PRIVATE DATA!) -->
+  <!-- ========================================================= -->
+  <div id="publicLanding">
+    <section class="hero">
+      <div>
+        <span class="badge" style="margin-bottom:10px;">3-Day Free Trial • Hindi & English • Cross-Platform</span>
+        <h2>Anurag Visuals AI YT Studio</h2>
+        <p style="color:var(--muted);font-size:15px;line-height:1.6;margin-bottom:18px;">
+          Turn a single Hindi or English script into a complete, studio-edited YouTube video, 3 Shorts, thumbnails, SEO metadata, and scheduled uploads — from Windows Desktop, Android, or iOS Safari PWA.
+        </p>
+        <div class="btn-row">
+          <button class="primary" onclick="openAuthModal('signup')">🚀 Start 3-Day Free Trial</button>
+          <button class="gold" onclick="startGoogleLogin()">🔐 Continue with Google</button>
+          <button onclick="openAuthModal('login')">Log In</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Why Creators Choose Anurag Visuals</h3>
+        <div class="muted">• Script-to-Video AI Analysis (16:9 & 9:16 1080p)</div>
+        <div class="muted">• 16 Visual Styles (3D Paper Craft, 3D X-Ray, Cutaway, Neon HUD)</div>
+        <div class="muted">• 9 Natural Hindi & Indian English Voiceover Presets</div>
+        <div class="muted">• Real FFmpeg Clip Editor with Before/After Preview</div>
+        <div class="muted">• Official YouTube OAuth Upload & IST Scheduling</div>
+        <div class="muted">• Multi-Device Cloud Sync (Windows, Android, iOS)</div>
+      </div>
+    </section>
+
+    <section id="features" style="max-width:1180px;margin:0 auto 28px;padding:0 20px;">
+      <div class="grid-3">
+        <div class="card"><h3>16 Visual Engines</h3><p class="muted">Realistic 3D Paper Craft, 3D X-Ray, Cutaway, Anatomical, Documentary, Mythological, & Neon Motion Graphics.</p></div>
+        <div class="card"><h3>Real-Time SSE Progress</h3><p class="muted">Watch Script Analysis, Character Detection, Scene Planning, Voiceover Sync, & Rendering live with Cancel/Retry.</p></div>
+        <div class="card"><h3>Creator-Owned Data</h3><p class="muted">Strict per-user account isolation, encrypted OAuth tokens, and full export/delete control.</p></div>
+      </div>
+    </section>
+
+    <section id="pricing" style="max-width:1180px;margin:0 auto 28px;padding:0 20px;">
+      <h2 style="color:var(--gold);margin-bottom:14px;">Transparent Pricing (INR) — 3-Day Free Trial Included</h2>
+      <div class="grid-2" id="publicPricingGrid"></div>
+    </section>
+
+    <section id="downloads" style="max-width:1180px;margin:0 auto 28px;padding:0 20px;">
+      <h2 style="color:var(--gold);margin-bottom:14px;">Download & Install Across Devices</h2>
+      <div class="grid-3" id="publicDownloadsGrid"></div>
+    </section>
+
+    <section id="support" style="max-width:1180px;margin:0 auto 40px;padding:0 20px;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Help & Support</h3>
+          <p class="muted"><strong>Owner:</strong> Anurag Thakkar</p>
+          <p class="muted"><strong>Support Email:</strong> <a href="mailto:anuragthakkar4@gmail.com" style="color:var(--gold);">anuragthakkar4@gmail.com</a></p>
+          <p class="muted"><strong>Phone / WhatsApp:</strong> <a href="tel:+916267150216" style="color:var(--gold);">+91 6267150216</a></p>
+          <div class="btn-row" style="margin-top:8px;">
+            <a class="btn" href="/privacy">Privacy Policy</a>
+            <a class="btn" href="/terms">Terms & Conditions</a>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Send Support Request</h3>
+          <input id="pubSupName" placeholder="Your Name" />
+          <input id="pubSupEmail" placeholder="Your Email" />
+          <textarea id="pubSupMsg" placeholder="How can we help?" style="min-height:70px;"></textarea>
+          <button class="primary" onclick="sendSupportTicket('pub')">Send Message</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- AUTHENTICATED SAAS WORKSPACE (PER-USER ISOLATED!)         -->
+  <!-- ========================================================= -->
+  <div class="shell" id="appShell" style="display:none;">
+    <aside class="sidebar" aria-label="Workspace Navigation">
+      <button class="nav-btn active" data-tab="overview">📊 Dashboard</button>
+      <button class="nav-btn" data-tab="dashboard">🚀 Create Video</button>
+      <button class="nav-btn" data-tab="scriptstudio">✍ AI Script Studio</button>
+      <button class="nav-btn" data-tab="scenes">🎬 Video & Clip Editor</button>
+      <button class="nav-btn" data-tab="audiostudio">🎙 Audio Studio</button>
+      <button class="nav-btn" data-tab="media">🖼 Thumbnails & Export</button>
+      <button class="nav-btn" data-tab="topics">💡 Topic AI</button>
+      <button class="nav-btn" data-tab="analytics">📈 YouTube Analytics</button>
+      <button class="nav-btn" data-tab="youtube">📤 YouTube Publish</button>
+      <button class="nav-btn" data-tab="history">🗂 Projects & Jobs</button>
+      <button class="nav-btn" data-tab="global">🌐 Global Settings</button>
+      <button class="nav-btn" data-tab="account">🔐 Account & Billing</button>
+      <button class="nav-btn" data-tab="help">❓ Help & Support</button>
+    </aside>
+
+    <main>
+      <!-- Update Notification Banner -->
+      <div class="card" id="updateBanner" style="display:none;margin-bottom:12px;border-color:var(--lime);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="updateBannerText" style="color:var(--lime);font-weight:700;">New Software Update Available</span>
+          <button class="lime" onclick="switchTab('account')">Update Now</button>
+        </div>
+      </div>
+
+      <!-- Real-Time SSE Progress Banner -->
+      <div class="card" id="jobBanner" style="margin-bottom:14px;display:none;border-color:var(--gold);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong id="jobBannerTitle" style="color:var(--gold);">Video Generation Started</strong>
+          <div class="btn-row">
+            <span id="jobBannerPct" class="badge">0%</span>
+            <button id="btnCancelActiveJob" class="danger" style="padding:4px 10px;min-height:28px;">Cancel</button>
+          </div>
+        </div>
+        <div class="progress-bar"><div id="jobBannerBar" style="width:0%;"></div></div>
+        <div class="muted" id="jobBannerMsg"></div>
+        <div class="stage-list" id="jobStageList"></div>
+      </div>
+
+      <!-- 1. DASHBOARD -->
+      <section class="tab-pane active" id="tab-overview">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:18px;color:var(--gold);">Creator Dashboard</h2>
+            <div class="btn-row">
+              <button class="primary" onclick="switchTab('dashboard')">+ Create Video</button>
+              <button onclick="loadDashboard()">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="kpi-grid" id="dashKpis"></div>
+          <div class="grid-2">
+            <div class="card"><h3>Video Pipeline Chart</h3><svg id="dashChart" viewBox="0 0 420 140" style="width:100%;height:140px;"></svg></div>
+            <div class="card"><h3>Live Feature Status Dashboard</h3><div id="liveFeatureGrid" style="display:flex;flex-direction:column;gap:5px;font-size:12px;"></div><div id="healthSummary" class="muted" style="margin-top:6px;"></div><div id="dashActivity" class="muted"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CREATE VIDEO -->
+      <section class="tab-pane" id="tab-dashboard">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Create Complete Video Package</h2>
+          <div class="grid-3">
+            <div><label class="label">Topic / Title</label><input id="topicInput" placeholder="Enter Hindi or English video topic..." /></div>
+            <div><label class="label">Visual Generation Platform</label><select id="visualPlatformSelect"></select></div>
+            <div><label class="label">Visual Style (16 Engines)</label><select id="visualStyleSelect"></select></div>
+          </div>
+          <div class="grid-3">
+            <div><label class="label">Aspect Ratio</label><select id="aspectRatioSelect"><option value="16:9">16:9 Landscape (1080p)</option><option value="9:16">9:16 Vertical (Shorts/Reels)</option></select></div>
+            <div><label class="label">Background Music</label>
+              <select id="musicStyleSelect">
+                <option value="devotional">Devotional Raag</option><option value="meditative">Meditative Tanpura</option>
+                <option value="epic">Epic / Uplifting</option><option value="cinematic">Cinematic Score</option>
+                <option value="suspense">Suspense</option><option value="documentary">Documentary</option><option value="emotional">Emotional</option>
+              </select>
+            </div>
+            <div><label class="label">Character Reference Sheet (Optional)</label><input type="file" id="charSheetInput" accept="image/*" /></div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" id="btnCreateAndGenerate">🚀 Generate Complete Video</button>
+            <button id="btnGenScriptOnly">✍ Generate Script</button>
+            <button class="gold" id="btnQuickDraftRender">⚡ Draft Render (720p)</button>
+            <button id="btnFullRender">🎬 Export Full 1080p MP4</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. AI SCRIPT STUDIO -->
+      <section class="tab-pane" id="tab-scriptstudio">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">AI Script Studio</h2>
+            <span class="muted" id="projectBadge">No active project</span>
+          </div>
+          <div class="card" style="padding:10px 12px;">
+            <div class="grid-2" style="align-items:end;">
+              <div><label class="label">Visual Platform (<span id="activePlatformBadge" style="color:var(--gold);">antigravity-3d</span>)</label><select id="scriptPlatformSelect"></select></div>
+              <div class="btn-row"><button class="gold" id="btnApplyScriptPlatform">🎥 Set Visual Platform</button></div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <label class="btn" style="cursor:pointer;">📄 Upload Script (TXT/SRT)<input type="file" id="uploadScriptFile" accept=".txt,.srt" hidden /></label>
+            <button id="btnValidateScript">✅ Validate Script</button>
+            <button id="btnSaveScript">💾 Save Script</button>
+            <button class="primary" id="btnPlanScenes">🧩 Plan Timed Scenes</button>
+          </div>
+          <div id="validationBox" class="card" style="display:none;"></div>
+          <textarea id="scriptEditor" class="script-box" placeholder="Enter your Hindi or English script here..."></textarea>
+        </div>
+      </section>
+
+      <!-- 4. VIDEO & CLIP EDITOR -->
+      <section class="tab-pane" id="tab-scenes">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">Scene Timeline & Manual Controls</h2>
+            <button class="primary" id="btnReplanScenes">↻ Rebuild Scenes</button>
+          </div>
+          <div id="scenesContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Uploaded Video Clip Editor (FFmpeg)</h2>
+          <div class="btn-row">
+            <label class="btn primary" style="cursor:pointer;">📹 Upload Clip<input type="file" id="clipUploadInput" accept="video/*" hidden /></label>
+            <select id="clipSelect" style="width:auto;min-width:200px;"><option value="">Select clip...</option></select>
+            <button id="btnDetectScenes">🔎 Detect Scenes</button>
+          </div>
+          <div class="grid-3">
+            <div><label class="label">Style</label><select id="clipStyle"><option value="cinematic-doc">Cinematic Doc</option><option value="hollywood">Hollywood</option><option value="3d-motion">3D Motion</option><option value="3d-xray">3D X-Ray</option><option value="papercraft">Paper Craft</option></select></div>
+            <div><label class="label">Aspect</label><select id="clipAspect"><option value="">Original</option><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select></div>
+            <div><label class="label">Speed</label><select id="clipSpeed"><option value="0.5">0.5×</option><option value="1.0" selected>1.0×</option><option value="1.5">1.5×</option><option value="2.0">2.0×</option></select></div>
+          </div>
+          <div class="grid-3">
+            <div><label class="label">Trim Start (s)</label><input type="number" id="clipTrimStart" value="0" min="0" step="0.5" /></div>
+            <div><label class="label">Trim End (s)</label><input type="number" id="clipTrimEnd" value="0" min="0" step="0.5" /></div>
+            <div><label class="label">Text Overlay</label><input id="clipOverlayText" placeholder="Overlay text..." /></div>
+          </div>
+          <div class="btn-row">
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="clipBlur" style="width:auto;" /> Blur</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="clipHighlight" style="width:auto;" /> Highlight</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="clipShake" style="width:auto;" /> Shake</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="clipDenoise" style="width:auto;" /> Denoise</label>
+            <button class="gold" id="btnProcessClip">⚡ Process Clip</button>
+          </div>
+          <div id="clipScenesOut" class="muted"></div>
+          <div class="grid-2">
+            <div class="card"><h3>Before</h3><video id="clipBeforeVideo" class="video-preview" controls playsinline></video></div>
+            <div class="card"><h3>After</h3><video id="clipAfterVideo" class="video-preview" controls playsinline></video><a id="clipAfterDl" class="btn" download style="display:none;">⬇ Download</a></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. AUDIO STUDIO -->
+      <section class="tab-pane" id="tab-audiostudio">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Voice-Over & Audio Studio</h2>
+          <div class="grid-3">
+            <div><label class="label">Voice (Hindi & English)</label><select id="voVoice"></select></div>
+            <div><label class="label">Speed</label><select id="voRate"><option value="-8%">-8%</option><option value="+0%">+0%</option><option value="+6%" selected>+6%</option><option value="+12%">+12%</option></select></div>
+            <div><label class="label">Pitch</label><select id="voPitch"><option value="-2Hz">-2Hz</option><option value="+0Hz" selected>+0Hz</option><option value="+2Hz">+2Hz</option></select></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="label">VO Volume: <span id="voVolLabel">1.00</span></label><input type="range" id="voVolSlider" min="0.4" max="1.6" step="0.05" value="1.0" /></div>
+            <div><label class="label">BGM Volume: <span id="bgmVolLabel">0.24</span></label><input type="range" id="bgmVolSlider" min="0.0" max="0.8" step="0.02" value="0.24" /></div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" id="btnGenVoicePreview">🔊 Synthesize Audio Preview</button>
+            <label class="btn" style="cursor:pointer;">🎤 Upload Voiceover<input type="file" id="uploadVoInput" accept="audio/*" hidden /></label>
+          </div>
+          <audio id="voAudioPlayer" controls style="width:100%;display:none;"></audio>
+        </div>
+      </section>
+
+      <!-- 6. THUMBNAILS & EXPORT -->
+      <section class="tab-pane" id="tab-media">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Video Preview & Export</h2>
+          <video id="longVideoPlayer" class="video-preview" controls playsinline></video>
+          <div class="btn-row">
+            <button class="primary" id="btnRenderLongHere">🎬 Render 1080p MP4</button>
+            <a class="btn" id="dlLongMp4" download style="display:none;">⬇ Download MP4</a>
+            <a class="btn" id="dlLongSrt" download style="display:none;">📄 SRT</a>
+            <a class="btn" id="dlLongAudio" download style="display:none;">🔊 Audio</a>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">Thumbnails (1280×720)</h2>
+            <button id="btnRegenThumbs">↻ Regenerate 3 Variations</button>
+          </div>
+          <div class="grid-3">
+            <div><label class="label">Headline</label><input id="thumbHeadlineInput" /></div>
+            <div><label class="label">Sub-Text</label><input id="thumbSubInput" /></div>
+            <div><label class="label">Logo Position</label><select id="logoPosSelect"><option value="top-right">Top Right</option><option value="top-left">Top Left</option><option value="bottom-right">Bottom Right</option><option value="bottom-left">Bottom Left</option></select></div>
+          </div>
+          <div class="card" style="padding:10px 12px;">
+            <strong style="font-size:13px;color:var(--gold);">Video Branding & Watermark Controls (OFF by default unless enabled)</strong>
+            <div class="grid-3" style="margin-top:6px;">
+              <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="chkWatermark" style="width:auto;" /> Video Watermark ON</label>
+              <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="chkIntroLogo" style="width:auto;" /> Intro Logo</label>
+              <label style="display:flex;gap:6px;align-items:center;font-size:12px;"><input type="checkbox" id="chkOutroLogo" style="width:auto;" /> Outro Logo</label>
+            </div>
+            <div class="grid-3" style="margin-top:6px;">
+              <div><label class="label">Logo Size (px)</label><input type="number" id="logoSizeInput" value="120" min="48" max="320" /></div>
+              <div><label class="label">Opacity (0.1–1.0)</label><input type="number" id="logoOpacityInput" value="1.0" min="0.1" max="1.0" step="0.1" /></div>
+              <div><label class="label">Animation</label><select id="logoAnimSelect"><option value="none">None</option><option value="pulse">Pulse</option><option value="float">Float</option><option value="zoom-in">Zoom In</option></select></div>
+            </div>
+            <button class="gold" id="btnSaveVideoBranding" style="margin-top:8px;width:fit-content;">💾 Apply Video Branding Settings</button>
+          </div>
+          <div id="thumbsGrid" class="grid-3"></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">3 Promotional Shorts (9:16 with 3s Hook)</h2>
+            <button class="primary" id="btnRenderAllShorts">📱 Generate & Render 3 Shorts</button>
+          </div>
+          <div id="shortsGrid" class="grid-3"></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">SEO Package</h2>
+            <div class="btn-row"><button id="btnGenSeoBtn">📊 Generate</button><button id="btnCopyTitle">Copy Title</button><button id="btnCopyDesc">Copy Desc</button><button id="btnCopyTags">Copy Tags</button></div>
+          </div>
+          <div id="seoContainer"></div>
+        </div>
+      </section>
+
+      <!-- 7. TOPIC AI -->
+      <section class="tab-pane" id="tab-topics">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="font-size:17px;color:var(--gold);">AI Topic Recommendations</h2><button class="primary" id="btnRefreshRecs">✨ Refresh</button></div>
+          <div id="recsContainer" class="grid-2"></div>
+          <div id="topicsGrid" class="grid-2"></div>
+        </div>
+      </section>
+
+      <!-- 8. YOUTUBE ANALYTICS -->
+      <section class="tab-pane" id="tab-analytics">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">YouTube Channel Analytics</h2>
+            <div class="btn-row"><input type="date" id="anStart" style="width:auto;" /><input type="date" id="anEnd" style="width:auto;" /><button class="primary" id="btnLoadAnalytics">Load Analytics</button></div>
+          </div>
+          <div id="analyticsBody" class="card"><div class="muted">Connect your YouTube channel to load real YouTube Data & Analytics API metrics.</div></div>
+        </div>
+      </section>
+
+      <!-- 9. YOUTUBE PUBLISH -->
+      <section class="tab-pane" id="tab-youtube">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">YouTube Channel Connection & Publishing</h2>
+          <p class="muted">YouTube channel authorization is separate from your app login. Defaults to Private.</p>
+          <div class="btn-row"><button class="primary" id="btnConnectYouTube">🔗 Connect My YouTube Channel</button><button id="btnLoadPlaylists">📋 Playlists</button></div>
+          <div class="grid-2">
+            <div><label class="label">Title</label><input id="ytTitle" /></div>
+            <div><label class="label">Visibility</label><select id="ytVisibility"><option value="private" selected>Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+            <div><label class="label">Schedule (Asia/Kolkata)</label><input type="datetime-local" id="ytScheduleIst" /></div>
+            <div><label class="label">Playlist</label><select id="ytPlaylist"><option value="">None</option></select></div>
+          </div>
+          <div><label class="label">Description</label><textarea id="ytDesc"></textarea></div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;"><input type="checkbox" id="ytApprove" style="width:auto;" /> I explicitly approve uploading/scheduling this video to YouTube.</label>
+          <div class="btn-row"><button class="gold" id="btnYtSaveDraft">💾 Save Draft</button><button class="primary" id="btnYtUploadNow">📤 Upload / Schedule</button></div>
+          <div style="overflow-x:auto;"><table class="hist" id="ytHistoryTable"></table></div>
+        </div>
+      </section>
+
+      <!-- 10. PROJECTS & JOBS -->
+      <section class="tab-pane" id="tab-history">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">My Projects</h2>
+            <div class="btn-row"><button id="btnExportProjJson">📤 Export JSON</button><label class="btn" style="cursor:pointer;">📥 Import JSON<input type="file" id="importProjInput" accept=".json" hidden /></label></div>
+          </div>
+          <div style="overflow-x:auto;"><table class="hist" id="projectsTable"></table></div>
+        </div>
+        <div class="panel"><h2 style="font-size:17px;color:var(--gold);">Job Queue</h2><div style="overflow-x:auto;"><table class="hist" id="jobsTable"></table></div></div>
+      </section>
+
+      <!-- 11. GLOBAL SETTINGS -->
+      <section class="tab-pane" id="tab-global">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Global Style Control System</h2>
+          <div class="grid-3">
+            <div><label class="label">Visual Style (16)</label><select id="gsVisualStyle"></select></div>
+            <div><label class="label">Camera Move</label><select id="gsCameraMove"><option value="">Keep</option><option value="Slow dramatic push-in">Push-in</option><option value="Smooth parallax pan">Parallax Pan</option></select></div>
+            <div><label class="label">Transition</label><select id="gsTransition"><option value="">Keep</option><option value="Cross-dissolve gold">Cross-dissolve</option><option value="Parallax slide">Slide</option></select></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="label">Scope</label><select id="gsApplyMode"><option value="unmodified">Unmodified Scenes</option><option value="all">ALL Scenes</option><option value="future">Future Scenes Only</option></select></div>
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:20px;"><input type="checkbox" id="gsConfirmOverwrite" style="width:auto;" /> Confirm overwrite of customized scenes</label>
+          </div>
+          <button class="primary" id="btnApplyGlobal">✨ APPLY TO ALL SCENES</button>
+        </div>
+      </section>
+
+      <!-- 12. ACCOUNT, BILLING & DOWNLOADS -->
+      <section class="tab-pane" id="tab-account">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Account, 3-Day Free Trial & Billing</h2>
+          <div id="accountBox" class="card"></div>
+          <div class="btn-row">
+            <button class="gold" onclick="openUpgradeModal()">💎 Subscription Plans (₹5,999 / ₹50,000)</button>
+            <button id="btnLogout">Sign Out</button>
+            <button class="danger" id="btnLogoutAll">Logout All Devices</button>
+            <button class="danger" id="btnDeleteAccount">Delete My Account</button>
+          </div>
+          <div id="billingHistoryBox" class="card"></div>
+        </div>
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">App Downloads & Software Updates</h2>
+          <div id="downloadsGrid" class="grid-3"></div>
+        </div>
+      </section>
+
+      <!-- 13. HELP & SUPPORT -->
+      <section class="tab-pane" id="tab-help">
+        <div class="panel">
+          <h2 style="font-size:17px;color:var(--gold);">Help & Support</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Contact Support</h3>
+              <p class="muted"><strong>Owner:</strong> Anurag Thakkar</p>
+              <p class="muted"><strong>Email:</strong> anuragthakkar4@gmail.com</p>
+              <p class="muted"><strong>Phone:</strong> +91 6267150216</p>
+              <div class="btn-row"><a class="btn" href="/privacy">Privacy Policy</a><a class="btn" href="/terms">Terms</a></div>
+            </div>
+            <div class="card">
+              <h3>Submit Support Ticket</h3>
+              <input id="appSupCat" placeholder="Category (Login / Video / Payment / Update)" />
+              <textarea id="appSupMsg" placeholder="Describe your issue..." style="min-height:80px;"></textarea>
+              <button class="primary" onclick="sendSupportTicket('app')">Submit Ticket</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. OWNER-ONLY MASTER ADMIN PANEL -->
+      <section class="tab-pane" id="tab-admin">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:18px;color:var(--lime);">Master Owner Administration Panel</h2>
+            <div class="btn-row"><button onclick="loadAdminOverview()">↻ Refresh</button><button id="btnAdminBackup">🛡 Backup DB</button></div>
+          </div>
+          <div class="kpi-grid" id="adminKpis"></div>
+          <div class="card">
+            <h3>Publish Software Update</h3>
+            <div class="grid-3">
+              <input id="admVer" placeholder="Version (e.g. 1.1.0)" />
+              <input id="admMinVer" placeholder="Min Supported (1.0.0)" />
+              <input id="admNotes" placeholder="Release notes..." />
+            </div>
+            <button class="lime" onclick="publishSoftwareUpdate()">🚀 Publish Update</button>
+          </div>
+          <div class="card"><h3>Registered Users</h3><div style="overflow-x:auto;"><table class="hist" id="adminUsersTable"></table></div></div>
+          <div class="card"><h3>Support Tickets & Audit Logs</h3><div id="adminLogsBox" class="muted"></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Android / iOS Mobile Bottom Navigation -->
+  <nav class="mobile-nav" id="mobileNav" style="display:none;">
+    <button class="active" data-tab="overview">📊<span>Home</span></button>
+    <button data-tab="dashboard">🚀<span>Create</span></button>
+    <button data-tab="scenes">🎬<span>Editor</span></button>
+    <button data-tab="media">🎥<span>Export</span></button>
+    <button data-tab="youtube">📤<span>Publish</span></button>
+    <button data-tab="account">💎<span>Plan</span></button>
+  </nav>
+
+  <!-- Auth Modal (Login / Sign Up / Forgot Password — ZERO OAuth Client ID Inputs!) -->
+  <div class="modal-bg" id="authModal">
+    <div class="modal" style="max-width:440px;">
+      <h2 id="authModalTitle" style="color:var(--gold);">Sign In</h2>
+      <button class="gold" onclick="startGoogleLogin()" style="width:100%;">🔐 Continue with Google (Gmail)</button>
+      <div class="sep"></div>
+      <div id="authNameWrap"><label class="label">Full Name</label><input id="authName" placeholder="Your full name" /></div>
+      <div><label class="label">Email</label><input id="authEmail" type="email" placeholder="you@gmail.com" /></div>
+      <div id="authPassWrap"><label class="label">Password</label><input id="authPass" type="password" placeholder="Minimum 6 characters" /></div>
+      <div class="btn-row">
+        <button class="primary" id="btnAuthSubmit" style="flex:1;">Continue</button>
+        <button onclick="closeModal('authModal')">Cancel</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <a href="#" onclick="openAuthModal('login');return false;" style="color:var(--gold);">Log In</a>
+        <a href="#" onclick="openAuthModal('signup');return false;" style="color:var(--gold);">New? Start 3-Day Free Trial</a>
+        <a href="#" onclick="openAuthModal('forgot');return false;" style="color:var(--muted);">Forgot Password?</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subscription Comparison Modal (₹5,999 Monthly / ₹50,000 Yearly) -->
+  <div class="modal-bg" id="upgradeModal">
+    <div class="modal" style="max-width:780px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="color:var(--gold);">Subscription Plans (Indian Rupees ₹)</h2>
+        <button onclick="closeModal('upgradeModal')">✕</button>
+      </div>
+      <div id="upgradeStatusText" class="muted"></div>
+      <div class="grid-2" id="upgradeComparisonGrid"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
+  <script src="/js/app.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
+</body>
+</html>
