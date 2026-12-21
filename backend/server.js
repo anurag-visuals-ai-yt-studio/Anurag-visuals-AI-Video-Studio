@@ -472,6 +472,7 @@ app.post('/api/auth/register', (req, res) => {
     res.cookie('bhakti_session', out.sessionToken, getCookieOptions(req));
     res.json({
       ok: true,
+      sessionToken: out.sessionToken,
       user: auth.sanitizeUser(out.user),
       access: billing.getAccessStatus(out.user),
       verificationToken: out.verificationToken,
@@ -485,7 +486,7 @@ app.post('/api/auth/login', (req, res) => {
   try {
     const out = auth.loginWithEmail({ ...req.body, userAgent: req.headers['user-agent'] });
     res.cookie('bhakti_session', out.sessionToken, getCookieOptions(req));
-    res.json({ ok: true, user: auth.sanitizeUser(out.user), access: billing.getAccessStatus(out.user) });
+    res.json({ ok: true, sessionToken: out.sessionToken, user: auth.sanitizeUser(out.user), access: billing.getAccessStatus(out.user) });
   } catch (err) {
     res.status(401).json({ error: err.message });
   }

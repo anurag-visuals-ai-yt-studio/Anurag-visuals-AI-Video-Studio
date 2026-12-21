@@ -21,8 +21,28 @@ function toast(msg, isErr = false) {
 }
 window.closeModal = (id) => $(id).classList.remove('open');
 
+const DEFAULT_CLOUD_API = 'https://anu12010-sanatan-ai-video-studio.hf.space';
+function isNativeAndroid() {
+  return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+}
+function getApiBase() {
+  const saved = (localStorage.getItem('studio_api_base') || '').trim().replace(/\/+$/, '');
+  if (saved) return saved;
+  return isNativeAndroid() ? DEFAULT_CLOUD_API : '';
+}
+function resolveMediaUrl(u) {
+  if (!u) return u;
+  if (/^https?:\/\//i.test(u) || u.startsWith('data:')) return u;
+  const base = getApiBase();
+  return base && u.startsWith('/') ? `${base}${u}` : u;
+}
+
 async function api(url, opts = {}) {
-  const resp = await fetch(url, { credentials: 'include', ...opts });
+  const fullUrl = resolveMediaUrl(url);
+  const tok = localStorage.getItem('studio_token');
+  const headers = { ...(opts.headers || {}) };
+  if (tok && !headers.Authorization) headers.Authorization = `Bearer ${tok}`;
+  const resp = await fetch(fullUrl, { credentials: 'include', ...opts, headers });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     if (data.requiresUpgrade) openUpgradeModal();
@@ -87,10 +107,12 @@ $('btnAuthSubmit').onclick = async () => {
     const password = $('authPass').value;
     const name = $('authName').value.trim();
     if (authMode === 'signup') {
-      await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password }) });
+      const r = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password }) });
+      if (r.sessionToken) localStorage.setItem('studio_token', r.sessionToken);
       toast('Account created! Your 3-day free trial has started.');
     } else if (authMode === 'login') {
-      await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+      const r = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+      if (r.sessionToken) localStorage.setItem('studio_token', r.sessionToken);
       toast('Welcome back!');
     } else {
       const r = await api('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
@@ -183,7 +205,7 @@ window.installPwa = () => { if (deferredPwaPrompt) deferredPwaPrompt.prompt(); e
 // =====================================================
 function connectJobStream() {
   if (sseSource) sseSource.close();
-  sseSource = new EventSource('/api/jobs/stream');
+  sseSource = new EventSource(resolveMediaUrl('/api/jobs/stream'));
   sseSource.onmessage = (ev) => {
     try {
       const data = JSON.parse(ev.data);
@@ -305,9 +327,9 @@ function renderProjectState() {
   if (p.script_text) $('scriptEditor').value = p.script_text;
   $('visualStyleSelect').value = p.visual_style || 'papercraft';
   if (p.visual_platform) { $('visualPlatformSelect').value = p.visual_platform; $('scriptPlatformSelect').value = p.visual_platform; $('activePlatformBadge').textContent = p.visual_platform; }
-  if (p.audio_path) { $('voAudioPlayer').src = `${p.audio_path}?v=${Date.now()}`; $('voAudioPlayer').style.display = 'block'; $('dlLongAudio').href = p.audio_path; $('dlLongAudio').style.display = 'inline-flex'; }
-  if (p.srt_path) { $('dlLongSrt').href = p.srt_path; $('dlLongSrt').style.display = 'inline-flex'; }
-  if (p.long_video_path) { $('longVideoPlayer').src = `${p.long_video_path}?v=${Date.now()}`; $('dlLongMp4').href = p.long_video_path; $('dlLongMp4').style.display = 'inline-flex'; }
+  if (p.audio_path) { const u = resolveMediaUrl(p.audio_path); $('voAudioPlayer').src = `${u}?v=${Date.now()}`; $('voAudioPlayer').style.display = 'block'; $('dlLongAudio').href = u; $('dlLongAudio').style.display = 'inline-flex'; }
+  if (p.srt_path) { $('dlLongSrt').href = resolveMediaUrl(p.srt_path); $('dlLongSrt').style.display = 'inline-flex'; }
+  if (p.long_video_path) { const u = resolveMediaUrl(p.long_video_path); $('longVideoPlayer').src = `${u}?v=${Date.now()}`; $('dlLongMp4').href = u; $('dlLongMp4').style.display = 'inline-flex'; }
 
   $('scenesContainer').innerHTML = (p.scenes || []).map((s) => `
     <div class="scene-row">
@@ -317,21 +339,21 @@ function renderProjectState() {
     </div>`).join('') || '<div class="muted">No scenes planned yet.</div>';
 
   $('thumbsGrid').innerHTML = (p.thumbnails || []).map((t) => `
-    <div class="card"><img class="thumb-preview" src="${t.image_path_jpg}?v=${Date.now()}" /><strong>V${t.variant_number}</strong>
-    <div class="btn-row"><a class="btn" href="${t.image_path_jpg}" download>⬇ JPG</a><a class="btn" href="${t.image_path_png}" download>⬇ PNG</a></div></div>`).join('');
+    <div class="card"><img class="thumb-preview" src="${resolveMediaUrl(t.image_path_jpg)}?v=${Date.now()}" /><strong>V${t.variant_number}</strong>
+    <div class="btn-row"><a class="btn" href="${resolveMediaUrl(t.image_path_jpg)}" download>⬇ JPG</a><a class="btn" href="${resolveMediaUrl(t.image_path_png)}" download>⬇ PNG</a></div></div>`).join('');
 
   if ($('assets3dGrid')) {
     $('assets3dGrid').innerHTML = (p.assets3d || []).map((a) => `
       <div class="card" style="background:repeating-conic-gradient(#1a1412 0% 25%, #261e1b 0% 50%) 50%/18px 18px;">
-        <img src="${a.url}?v=${Date.now()}" style="width:100%;height:160px;object-fit:contain;" alt="${a.name}" />
+        <img src="${resolveMediaUrl(a.url)}?v=${Date.now()}" style="width:100%;height:160px;object-fit:contain;" alt="${a.name}" />
         <strong style="font-size:12px;">${a.name}</strong>
-        <a class="btn" href="${a.url}" download="${a.filename}">⬇ Transparent PNG</a>
+        <a class="btn" href="${resolveMediaUrl(a.url)}" download="${a.filename}">⬇ Transparent PNG</a>
       </div>`).join('') || '<div class="muted">Click "Generate 3D Transparent PNGs" or render video to view 3D character & prop assets.</div>';
   }
 
   $('shortsGrid').innerHTML = (p.shorts || []).map((sh) => `
     <div class="card"><h3>Short #${sh.short_number}</h3><span class="badge">${sh.status}</span>
-    ${sh.video_path ? `<video class="video-preview" src="${sh.video_path}?v=${Date.now()}" controls playsinline style="max-height:240px;"></video><a class="btn" href="${sh.video_path}" download>⬇ MP4</a>` : ''}</div>`).join('');
+    ${sh.video_path ? `<video class="video-preview" src="${resolveMediaUrl(sh.video_path)}?v=${Date.now()}" controls playsinline style="max-height:240px;"></video><a class="btn" href="${resolveMediaUrl(sh.video_path)}" download>⬇ MP4</a>` : ''}</div>`).join('');
 
   if (p.seo) {
     $('ytTitle').value = p.seo.recommendedTitle || '';
@@ -421,8 +443,8 @@ async function loadBillingPanel() {
   $('accountBox').innerHTML = `<div style="display:flex;align-items:center;gap:12px;"><img src="${authState.user.picture || '/assets/brand_logo.png'}" class="avatar" style="width:48px;height:48px;" alt="Profile" /><div><strong>${authState.user.name}</strong><div class="muted">${authState.user.email}</div><div class="muted">Plan: ${b.access.planName} • Status: ${b.access.status}${remHours ? ` • ~${remHours}h remaining` : ''}</div></div></div>`;
   $('billingHistoryBox').innerHTML = `<h3>Billing & Invoices</h3>` + (b.history.map((h) => `<div class="muted">${h.invoice_no || h.id} — ₹${h.amount_inr} (${h.status})</div>`).join('') || '<div class="muted">No invoices yet.</div>');
 }
-$('btnLogout').onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
-$('btnLogoutAll').onclick = async () => { await api('/api/auth/logout-all', { method: 'POST' }); location.reload(); };
+$('btnLogout').onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); localStorage.removeItem('studio_token'); location.reload(); };
+$('btnLogoutAll').onclick = async () => { await api('/api/auth/logout-all', { method: 'POST' }); localStorage.removeItem('studio_token'); location.reload(); };
 $('btnDeleteAccount').onclick = async () => { if (!confirm('Permanently delete your account and all videos?')) return; await api('/api/auth/account', { method: 'DELETE' }); location.reload(); };
 $('btnExportProjJson').onclick = () => { if (currentProject) window.location.href = `/api/projects/${currentProject.id}/export-json`; };
 $('importProjInput').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; currentProject = await api('/api/projects/import-json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await f.text() }); renderProjectState(); loadProjectsTable(); };

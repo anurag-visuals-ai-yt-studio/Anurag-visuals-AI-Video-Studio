@@ -1,26 +1,30 @@
-name: Build Cross-Platform Installers
+name: Build Windows Setup & Android APK
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - "v*"
 
 jobs:
-  desktop-builds:
-    strategy:
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  windows-setup:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
-      - run: npm install --no-save electron electron-builder
-      - run: npx electron-builder --publish never
+      - name: Build Windows Setup EXE
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npx electron-builder --win nsis --x64 --publish never
+          Copy-Item "dist_electron\Anurag_Visuals_AI_YT_Studio_Setup.exe" "ANURAG-AI-Studio-Windows-Setup.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ matrix.os }}
-          path: dist/*
+          name: windows-setup-exe
+          path: ANURAG-AI-Studio-Windows-Setup.exe
 
   android-apk:
     runs-on: ubuntu-latest
@@ -32,10 +36,16 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - run: npm ci && npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
-      - run: npx cap add android && npx cap sync android && cd android && ./gradlew assembleDebug
+          java-version: 21
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Build Android APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../ANURAG-AI-Studio-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: ANURAG-AI-Studio-Android.apk

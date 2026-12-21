@@ -12,6 +12,7 @@ data/
 __pycache__/
 **/__pycache__/
 *.pyc
+dist/
 dist_electron/
 logs/
 *.log
@@ -25,6 +26,7 @@ android/app/build/
 android/app/src/main/assets/public/
 ios/App/Pods/
 .capacitor/
+dist/
 dist_electron/
 logs/
 *.log
