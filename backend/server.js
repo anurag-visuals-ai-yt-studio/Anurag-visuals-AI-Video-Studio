@@ -672,7 +672,7 @@ app.get('/api/projects', requireAuth, (req, res) => {
 });
 
 app.post('/api/projects', requireActiveAccess, (req, res) => {
-  const ch = db.prepare('SELECT * FROM channels WHERE id = ? AND user_id = ?').get(req.body.channel_id, req.user.id)
+  const ch = (req.body.channel_id ? db.prepare('SELECT * FROM channels WHERE id = ? AND user_id = ?').get(req.body.channel_id, req.user.id) : null)
     || db.prepare('SELECT * FROM channels WHERE user_id = ? LIMIT 1').get(req.user.id);
   if (!ch) return res.status(404).json({ error: 'No channel found for user' });
   const topic = String(req.body.topic || '').trim();
@@ -1232,6 +1232,14 @@ app.post('/api/admin/keys', requireOwner, (req, res) => {
 app.post('/api/admin/backup', requireOwner, (req, res) => {
   const dst = backupDatabase();
   res.json({ ok: true, backupFile: path.basename(dst) });
+});
+
+app.use((err, req, res, next) => {
+  console.error('Unhandled Express error:', err);
+  if (req.path.startsWith('/api/')) {
+    return res.status(500).json({ error: err.message || 'Internal Server Error' });
+  }
+  return res.status(500).send(err.message || 'Internal Server Error');
 });
 
 const PORT = Number(process.env.PORT) || 4200;

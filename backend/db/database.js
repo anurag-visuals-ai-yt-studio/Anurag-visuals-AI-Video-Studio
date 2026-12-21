@@ -12,6 +12,17 @@ const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 
+// Node 24 node:sqlite strictly rejects `undefined` parameters; normalize to `null`
+const origPrepare = db.prepare.bind(db);
+db.prepare = function safePrepare(sql) {
+  const stmt = origPrepare(sql);
+  for (const m of ['run', 'get', 'all']) {
+    const orig = stmt[m].bind(stmt);
+    stmt[m] = (...args) => orig(...args.map((v) => (v === undefined ? null : v)));
+  }
+  return stmt;
+};
+
 function addColumnIfMissing(table, colDef) {
   const colName = colDef.split(/\s+/)[0];
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
