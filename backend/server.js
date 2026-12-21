@@ -1202,11 +1202,25 @@ app.post('/api/admin/backup', requireOwner, (req, res) => {
 
 const PORT = Number(process.env.PORT) || 4200;
 const HOST = process.env.HOST || '0.0.0.0';
-if (require.main === module) {
+
+function startServer({ port = PORT, host = HOST } = {}) {
   queue.startQueueWorker();
-  app.listen(PORT, HOST, () => {
-    console.log(`${APP_NAME} running at http://127.0.0.1:${PORT}`);
+  return new Promise((resolve, reject) => {
+    const srv = app.listen(port, host, () => {
+      const addr = srv.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+      console.log(`${APP_NAME} running at http://127.0.0.1:${actualPort}`);
+      resolve({ server: srv, port: actualPort });
+    });
+    srv.on('error', reject);
   });
 }
 
-module.exports = { app };
+if (require.main === module) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { app, startServer };

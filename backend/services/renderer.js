@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const puppeteer = require('puppeteer-core');
 const { ROOT } = require('../db/database');
 
-const SCRIPTS_DIR = path.join(ROOT, 'backend', 'scripts');
+const SCRIPTS_DIR = path.join(ROOT, 'backend', 'scripts').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 
 const CHROME_CANDIDATES = [

@@ -12,6 +12,7 @@ data/
 __pycache__/
 **/__pycache__/
 *.pyc
+dist_electron/
 logs/
 *.log
 tests/tmp_qa*
@@ -24,6 +25,7 @@ android/app/build/
 android/app/src/main/assets/public/
 ios/App/Pods/
 .capacitor/
+dist_electron/
 logs/
 *.log
 tests/tmp_qa*

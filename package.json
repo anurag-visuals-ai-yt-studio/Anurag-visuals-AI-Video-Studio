@@ -10,23 +10,50 @@
     "build:win": "electron-builder --win portable --x64 --publish never"
   },
   "build": {
-    "appId": "com.anuragvisuals.bhaktistudio",
-    "productName": "ANURAG VISUALS - Bhakti AI Studio",
+    "appId": "com.anuragvisuals.aiytstudio",
+    "productName": "Anurag Visuals AI YT Studio",
     "directories": {
-      "output": "dist"
+      "output": "dist_electron"
     },
+    "asarUnpack": [
+      "backend/scripts/**/*",
+      "public/assets/**/*",
+      "public/icons/**/*"
+    ],
     "files": [
       "backend/**/*",
       "public/**/*",
       "electron/**/*",
-      "data/logos/**/*",
-      "package.json"
+      "package.json",
+      "!data/**",
+      "!dist/**",
+      "!dist_electron/**",
+      "!android/**",
+      "!ios/**",
+      "!tests/**",
+      "!.git/**",
+      "!backend/scripts/__pycache__/**"
     ],
     "win": {
-      "icon": "public/icons/icon-512.png",
+      "icon": "public/icons/app_icon.ico",
       "target": [
-        "portable"
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Anurag Visuals AI YT Studio",
+      "artifactName": "Anurag_Visuals_AI_YT_Studio_Setup.exe",
+      "installerIcon": "public/icons/app_icon.ico",
+      "uninstallerIcon": "public/icons/app_icon.ico"
+    },
+    "portable": {
+      "artifactName": "Anurag_Visuals_AI_YT_Studio_Portable.exe"
     }
   },
   "dependencies": {
