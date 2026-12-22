@@ -52,6 +52,18 @@ function getAccessStatus(user) {
       hasAccess: true,
       status: 'lifetime',
       planName: 'Owner Lifetime Access',
+      hideSubscription: true,
+      trialStart: user.trial_started_at,
+      trialExpiry: null,
+      remainingMs: null,
+    };
+  }
+  if (user.free_unlocked) {
+    return {
+      hasAccess: true,
+      status: 'free_unlocked',
+      planName: 'Free VIP Access (Owner Approved)',
+      hideSubscription: true,
       trialStart: user.trial_started_at,
       trialExpiry: null,
       remainingMs: null,

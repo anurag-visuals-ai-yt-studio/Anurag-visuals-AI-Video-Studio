@@ -13,7 +13,7 @@ const { validateScriptAndScenes } = require('./services/validator');
 const {
   VISUAL_PLATFORMS, VOICE_PRESETS,
   getProvidersStatus, estimateCost, generateScript,
-  buildScenePlanFromScript, buildShortsFromProject, buildSeoPackage,
+  buildScenePlanFromScript, buildGeminiMasterHtmlPrompt, buildShortsFromProject, buildSeoPackage,
 } = require('./services/ai_providers');
 const {
   getFfmpegBin, runPython, generateVoiceoverAndMix, render3dAssets, renderMp4Video, renderThumbnails, findChrome,
@@ -208,6 +208,8 @@ function loadFullProject(id, user = null) {
     shorts: shorts.map((s) => ({ ...s, seo: safeJsonParse(s.seo_json, {}) })),
     thumbnails,
     assets3d,
+    output_folder: path.join(PROJECTS_DIR, id),
+    long_video_path_abs: p.long_video_path ? path.join(PROJECTS_DIR, id, 'long_video.mp4') : null,
     jobs,
   };
 }
@@ -237,15 +239,16 @@ queue.registerHandler('render_long_video', async (payload, { job, progress }) =>
   progress(22, `Preparing scene-by-scene visual plan (${proj.visual_platform || 'antigravity-3d'})...`, 'Scene Planning');
   progress(28, 'Synthesizing voiceover & devotional/cinematic soundscape...', 'Voiceover Synchronization');
 
+  const isNeon = (proj.visual_platform || 'antigravity-3d') === 'gemini-neon';
   const voOut = await generateVoiceoverAndMix({
     projectDir: pDir,
     segments,
     voiceId: proj.voice_id || proj.channel.voice_id,
-    voiceRate: proj.voice_rate || proj.channel.voice_rate,
+    voiceRate: isNeon ? '+12%' : (proj.voice_rate || proj.channel.voice_rate),
     voicePitch: proj.voice_pitch || proj.channel.voice_pitch,
     pronunciation: proj.pronunciation || {},
     customAudioPath: proj.custom_vo_path ? path.join(DATA_DIR, proj.custom_vo_path.replace(/^\/media\//, '')) : null,
-    musicStyle: proj.music_style || 'devotional',
+    musicStyle: isNeon && (!proj.music_style || proj.music_style === 'devotional') ? 'sci-fi' : (proj.music_style || 'devotional'),
     voVolume: proj.vo_volume ?? 1.0,
     bgmVolume: proj.bgm_volume ?? 0.24,
   });
@@ -260,8 +263,11 @@ queue.registerHandler('render_long_video', async (payload, { job, progress }) =>
   progress(36, 'Mixing sound effects & audio normalization...', 'Sound Effects');
   const outMp4 = path.join(pDir, 'long_video.mp4');
   const isVertical = proj.aspect_ratio === '9:16';
-  const width = payload.draft ? (isVertical ? 540 : 1280) : (isVertical ? 1080 : 1920);
-  const height = payload.draft ? (isVertical ? 960 : 720) : (isVertical ? 1920 : 1080);
+  const quality = payload.draft ? '720p' : (payload.quality || proj.quality || (isNeon ? '2k' : '1080p'));
+  let width = isVertical ? 1080 : 1920;
+  let height = isVertical ? 1920 : 1080;
+  if (quality === '720p') { width = isVertical ? 720 : 1280; height = isVertical ? 1280 : 720; }
+  else if (quality === '2k') { width = isVertical ? 1440 : 2560; height = isVertical ? 2560 : 1440; }
 
   const rendered = await renderMp4Video({
     width, height, fps: payload.fps || 30,
@@ -291,7 +297,7 @@ queue.registerHandler('render_long_video', async (payload, { job, progress }) =>
     WHERE id = ?
   `).run(toMediaUrl(voOut.mixMp3), toMediaUrl(voOut.srtPath), toMediaUrl(outMp4), rendered.duration || 0, proj.id);
 
-  return { videoUrl: toMediaUrl(outMp4), sizeMB: rendered.sizeMB, duration: rendered.duration };
+  return { videoUrl: toMediaUrl(outMp4), savedPath: outMp4, sizeMB: rendered.sizeMB, duration: rendered.duration };
 });
 
 queue.registerHandler('render_short', async (payload, { job, progress }) => {
@@ -679,10 +685,12 @@ app.post('/api/projects', requireActiveAccess, (req, res) => {
   const topic = String(req.body.topic || '').trim();
   if (!topic) return res.status(400).json({ error: 'Topic is required' });
   const id = v4Fallback('proj');
+  const plat = req.body.visual_platform || 'antigravity-3d';
+  const qual = req.body.quality || (plat === 'gemini-neon' ? '2k' : '1080p');
   db.prepare(`
-    INSERT INTO projects (id, user_id, channel_id, topic, visual_style, visual_platform, music_style, voice_id, voice_rate, voice_pitch, logo_position, aspect_ratio)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(id, req.user.id, ch.id, topic, req.body.visual_style || ch.default_visual_style || 'papercraft', req.body.visual_platform || 'antigravity-3d', req.body.music_style || ch.default_music_style || 'devotional', ch.voice_id, ch.voice_rate, ch.voice_pitch, ch.default_logo_pos || 'top-right', req.body.aspect_ratio || '16:9');
+    INSERT INTO projects (id, user_id, channel_id, topic, visual_style, visual_platform, music_style, quality, voice_id, voice_rate, voice_pitch, logo_position, aspect_ratio)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.user.id, ch.id, topic, req.body.visual_style || ch.default_visual_style || 'papercraft', plat, req.body.music_style || ch.default_music_style || 'devotional', qual, ch.voice_id, ch.voice_rate, ch.voice_pitch, ch.default_logo_pos || 'top-right', req.body.aspect_ratio || '16:9');
   res.json(loadFullProject(id, req.user));
 });
 
@@ -695,7 +703,7 @@ app.get('/api/projects/:id', requireAuth, (req, res) => {
 app.put('/api/projects/:id', requireAuth, (req, res) => {
   const p = loadFullProject(req.params.id, req.user);
   if (!p) return res.status(404).json({ error: 'Project not found' });
-  const allowed = ['topic', 'visual_style', 'visual_platform', 'music_style', 'script_text', 'voice_id', 'voice_rate', 'voice_pitch', 'vo_volume', 'bgm_volume', 'logo_position', 'watermark_enabled', 'logo_size', 'logo_opacity', 'logo_animation', 'intro_logo', 'outro_logo', 'aspect_ratio', 'pronunciation_json', 'approved_for_publish'];
+  const allowed = ['topic', 'visual_style', 'visual_platform', 'music_style', 'quality', 'script_text', 'voice_id', 'voice_rate', 'voice_pitch', 'vo_volume', 'bgm_volume', 'logo_position', 'watermark_enabled', 'logo_size', 'logo_opacity', 'logo_animation', 'intro_logo', 'outro_logo', 'aspect_ratio', 'pronunciation_json', 'approved_for_publish'];
   const sets = []; const vals = [];
   for (const k of allowed) if (req.body[k] !== undefined) { sets.push(`${k} = ?`); vals.push(req.body[k]); }
   if (sets.length) { sets.push(`updated_at = datetime('now')`); vals.push(p.id); db.prepare(`UPDATE projects SET ${sets.join(', ')} WHERE id = ?`).run(...vals); }
@@ -747,12 +755,20 @@ app.post('/api/projects/:id/scenes', requireActiveAccess, (req, res) => {
   const proj = loadFullProject(req.params.id, req.user);
   if (!proj) return res.status(404).json({ error: 'Project not found' });
   if (!proj.script_text) return res.status(400).json({ error: 'Enter or generate a script first.' });
-  const planned = buildScenePlanFromScript(proj.script_text, null, proj.visual_style || 'papercraft');
+  const planned = buildScenePlanFromScript(proj.script_text, null, proj.visual_style || 'papercraft', proj.visual_platform || 'antigravity-3d');
   db.prepare('DELETE FROM scenes WHERE project_id = ?').run(proj.id);
-  const ins = db.prepare(`INSERT INTO scenes (id, project_id, scene_number, narration_text, start_time, end_time, visual_prompt, character_desc, background_desc, animation_notes, camera_move, sfx_cue, transition_type, variant_seed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
-  planned.forEach((s) => ins.run(v4Fallback('scn'), proj.id, s.scene_number, s.narration_text, s.start_time, s.end_time, s.visual_prompt, s.character_desc, s.background_desc, s.animation_notes, s.camera_move, s.sfx_cue, s.transition_type));
+  const ins = db.prepare(`INSERT INTO scenes (id, project_id, scene_number, narration_text, start_time, end_time, visual_prompt, character_desc, background_desc, elements_json, animation_notes, camera_move, sfx_cue, transition_type, variant_seed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
+  planned.forEach((s) => ins.run(v4Fallback('scn'), proj.id, s.scene_number, s.narration_text, s.start_time, s.end_time, s.visual_prompt, s.character_desc, s.background_desc, s.elements_json || '{}', s.animation_notes, s.camera_move, s.sfx_cue, s.transition_type));
   const validation = validateScriptAndScenes(proj.script_text, planned, proj.channel);
-  db.prepare(`UPDATE projects SET validation_json = ?, status = 'planned', updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(validation), proj.id);
+  const masterPrompt = buildGeminiMasterHtmlPrompt({
+    topic: proj.topic,
+    channelName: proj.channel.name,
+    scriptText: proj.script_text,
+    scenes: planned,
+    quality: proj.quality || (proj.visual_platform === 'gemini-neon' ? '2k' : '1080p'),
+  });
+  db.prepare(`UPDATE projects SET validation_json = ?, gemini_master_prompt = ?, status = 'planned', updated_at = datetime('now') WHERE id = ?`)
+    .run(JSON.stringify(validation), masterPrompt, proj.id);
   res.json(loadFullProject(proj.id, req.user));
 });
 
@@ -1156,6 +1172,78 @@ app.get('/api/downloads', (req, res) => {
     android: { available: Boolean(findBuilt(/\.apk$/i)), url: findBuilt(/\.apk$/i), note: 'Capacitor Android APK build (requires Android SDK / GitHub Actions)' },
     ios: { available: false, url: null, note: 'Installable via Safari PWA (Add to Home Screen). Native IPA requires macOS + Xcode + Apple Developer signing.' },
   });
+});
+
+app.get('/master', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'master.html'));
+});
+
+app.post('/api/projects/:id/open-folder', requireAuth, (req, res) => {
+  const p = loadFullProject(req.params.id, req.user);
+  if (!p) return res.status(404).json({ error: 'Project not found' });
+  const dir = getProjectDir(p.id);
+  if (process.platform === 'win32') {
+    try { require('child_process').spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' }).unref(); } catch {}
+  }
+  res.json({ ok: true, folder: dir });
+});
+
+app.post('/api/access-requests', requireAuth, (req, res) => {
+  const email = String(req.body.email || req.user.email || '').trim().toLowerCase();
+  const name = String(req.body.name || req.user.name || 'Friend').trim();
+  const reason = String(req.body.reason || 'Requesting Free VIP Access').trim();
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+  const id = v4Fallback('freq');
+  db.prepare(`INSERT INTO free_access_requests (id, user_id, email, name, reason, status) VALUES (?, ?, ?, ?, ?, 'pending')`)
+    .run(id, req.user.id, email, name, reason);
+  logAudit(req.user.id, 'free_access_requested', email);
+  res.json({ ok: true, id, status: 'pending', message: 'Request sent to Master Automation Notifications!' });
+});
+
+app.get('/api/access-requests/mine', requireAuth, (req, res) => {
+  const rows = db.prepare('SELECT * FROM free_access_requests WHERE user_id = ? OR lower(email) = ? ORDER BY created_at DESC LIMIT 10')
+    .all(req.user.id, (req.user.email || '').toLowerCase());
+  res.json(rows);
+});
+
+app.get('/api/admin/access-requests', requireOwner, (req, res) => {
+  res.json(db.prepare('SELECT * FROM free_access_requests ORDER BY created_at DESC LIMIT 50').all());
+});
+
+app.post('/api/admin/access-requests/:id/approve', requireOwner, (req, res) => {
+  const r = db.prepare('SELECT * FROM free_access_requests WHERE id = ?').get(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Request not found' });
+  db.prepare("UPDATE free_access_requests SET status = 'approved', admin_note = ?, reviewed_at = datetime('now') WHERE id = ?")
+    .run(req.body.note || 'Approved by Owner (Free Forever)', r.id);
+  if (r.user_id) db.prepare('UPDATE users SET free_unlocked = 1, lifetime_access = 1 WHERE id = ?').run(r.user_id);
+  if (r.email) db.prepare('UPDATE users SET free_unlocked = 1, lifetime_access = 1 WHERE lower(email) = ?').run(r.email.toLowerCase());
+  logAudit(req.user.id, 'free_access_approved', r.email);
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/access-requests/:id/reject', requireOwner, (req, res) => {
+  db.prepare("UPDATE free_access_requests SET status = 'rejected', admin_note = ?, reviewed_at = datetime('now') WHERE id = ?")
+    .run(req.body.note || 'Declined', req.params.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/users/:id/grant-free', requireOwner, (req, res) => {
+  const val = req.body.free ? 1 : 0;
+  db.prepare('UPDATE users SET free_unlocked = ?, lifetime_access = ? WHERE id = ?').run(val, val, req.params.id);
+  logAudit(req.user.id, val ? 'free_unlocked' : 'free_revoked', req.params.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/tickets/:id/resolve', requireOwner, (req, res) => {
+  db.prepare("UPDATE support_tickets SET status = 'resolved' WHERE id = ?").run(req.params.id);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/errors', requireOwner, (req, res) => {
+  const failedJobs = db.prepare('SELECT id, user_id, project_id, job_type, error_message, created_at FROM jobs WHERE status = "failed" ORDER BY created_at DESC LIMIT 30').all();
+  const errorLogs = db.prepare('SELECT * FROM audit_logs WHERE level = "error" ORDER BY created_at DESC LIMIT 30').all();
+  const tickets = db.prepare('SELECT * FROM support_tickets ORDER BY created_at DESC LIMIT 30').all();
+  res.json({ failedJobs, errorLogs, tickets });
 });
 
 // =====================================================

@@ -201,7 +201,58 @@ Strict rules:
  * Breaks the ENTIRE script into timed scenes with 100% narration coverage.
  * Zero words skipped!
  */
-function buildScenePlanFromScript(scriptText, totalDurationSec = null, visualStyle = 'papercraft') {
+function analyzeSentenceElements(text, idx, visualPlatform = 'antigravity-3d') {
+  const t = String(text || '').toLowerCase();
+  const characters = [];
+  const objects = [];
+  if (/भक्त|devotee|व्यक्ति|इंसान|आदमी|आप|हम/.test(t) || idx === 0) characters.push('3D Indian Devotee / RJ Presenter Cutout');
+  if (/भगवान|शिव|देव|ईश्वर|deity|god/.test(t)) characters.push('3D Sacred Deity Aura Silhouette');
+  if (/मंदिर|sanctum|गर्भगृह|temple/.test(t) || idx % 2 === 0) objects.push('3D Carved Stone Temple Layer');
+  if (/परिक्रमा|दाईं|दिशा|चक्कर|clockwise|orbit/.test(t)) objects.push('3D Glowing Golden Directional Arrow');
+  if (/पृथ्वी|सूर्य|earth|sun|ब्रह्मांड/.test(t)) objects.push('3D Earth & Sun Orbital Cutout');
+  if (/दिया|दीपक|आरती|घंटी|lamp|bell/.test(t) || objects.length === 0) objects.push('3D Brass Diya & Floating Particle Cutout');
+
+  return {
+    platform: visualPlatform,
+    characters: characters.length ? characters : ['3D Presenter / Devotee Cutout'],
+    objects,
+    cutoutStyle: visualPlatform === 'gemini-neon'
+      ? '3D Realistic Multilayer Paper Craft with Transparent PNG Cutouts + Motion Parallax + Punchy Typography'
+      : 'Antigravity 3D Spiritual Cutout & Particle Layer',
+  };
+}
+
+function buildGeminiMasterHtmlPrompt({ topic, channelName, scriptText, scenes = [], quality = '2k' }) {
+  const sceneSummary = (scenes || []).slice(0, 12).map((s) =>
+    `Scene ${s.scene_number} [${s.start_time}s-${s.end_time}s]: ${s.narration_text} | Elements: ${s.background_desc}`
+  ).join('\n');
+
+  return `Create a complete, self-contained HTML5 + Canvas/WebGL + WebAudio video production studio page for "${topic}" (Channel: ${channelName || 'Sanatan Shivoham'}).
+
+1. VISUAL STYLE & DEEP SCRIPT ANALYSIS:
+- Analyze the full Hindi script below to identify every character, object, prop, and scenery.
+- Render in Realistic 3D Multilayer Paper Craft Animation style with fibrous paper grain, deep dimensional drop shadows, and vibrant engaging colors.
+- Design EVERY character, background layer, and prop separately as 3D realistic transparent-background PNG cutouts, then compose each scene with real parallax motion, floating particles, camera pan/zoom, and stylish punchy Hindi typography.
+- Reserve top/corner space for the uploaded channel logo.
+
+2. VOICEOVER, BGM & SFX:
+- Voiceover: Energetic, authentic, explanatory RJ-style Hindi male voiceover covering 100% of the script without skipping a word.
+- BGM: Modern sci-fi engaging & progressive background music bed below narration.
+- SFX: Catchy risers, swooshes, mystery impacts, and chimes synchronized to visual transitions.
+
+3. OUTPUT QUALITY:
+- Export resolution: ${quality === '2k' ? '2K QHD (2560x1440 16:9 or 1440x2560 9:16)' : '1080p Full HD'} at 30 FPS with attractive Hindi-font thumbnail generator.
+
+4. COMPLETE VIDEO SCRIPT (EMBEDDED — DO NOT SKIP ANY LINE):
+"""
+${scriptText || topic}
+"""
+
+5. PLANNED SCENE BREAKDOWN:
+${sceneSummary || 'Auto-segment script into 10-14 animated 3D paper-craft scenes.'}`;
+}
+
+function buildScenePlanFromScript(scriptText, totalDurationSec = null, visualStyle = 'papercraft', visualPlatform = 'antigravity-3d') {
   const sentences = splitSentencesHindi(scriptText);
   if (sentences.length === 0) return [];
 
@@ -248,23 +299,28 @@ function buildScenePlanFromScript(scriptText, totalDurationSec = null, visualSty
     const end = Number((cursor + dur).toFixed(2));
     cursor = end;
 
-    const styleDesc = visualStyle === 'infotainment'
-      ? 'Dark-mode 3D+2D hybrid infotainment motion graphics, glowing neon lime-green (#A3FF12) & crisp white HUD overlays, kinetic Hindi typography, geometric depth layers'
-      : 'Realistic 3D multilayer paper craft animation, crisp fibrous paper cutout layers, dimensional drop shadows, warm saffron/gold devotional atmosphere, floating golden particles';
+    const isGeminiNeon = visualPlatform === 'gemini-neon';
+    const styleDesc = isGeminiNeon
+      ? 'Gemini Neon Task — Realistic 3D Multilayer Paper Craft animation, separate 3D transparent PNG cutouts per element, vibrant neon-gold depth layers, punchy kinetic typography, modern sci-fi progressive BGM & RJ narration'
+      : (visualStyle === 'infotainment'
+        ? 'Dark-mode 3D+2D hybrid infotainment motion graphics, glowing neon lime-green (#A3FF12) & crisp white HUD overlays, kinetic Hindi typography, geometric depth layers'
+        : 'Realistic 3D multilayer paper craft animation, crisp fibrous paper cutout layers, dimensional drop shadows, warm saffron/gold devotional atmosphere, floating golden particles');
 
+    const elements = analyzeSentenceElements(text, i, visualPlatform);
     scenes.push({
       scene_number: i + 1,
       narration_text: text,
       start_time: start,
       end_time: end,
       visual_prompt: `${styleDesc}. Scene depicting: "${text.slice(0, 90)}"`,
-      character_desc: i === 0 || i >= sentences.length - 2
-        ? 'Young Indian male devotee silhouette in cream kurta & saffron dhoti with folded namaskar hands (consistent across all scenes)'
-        : 'Consistent devotee observer figure gently framed in foreground parallax layer',
+      character_desc: elements.characters.join(', '),
       background_desc: bgThemes[i % bgThemes.length],
-      animation_notes: 'Multi-plane parallax shift every 2–3s, floating golden/marigold particles, flickering diya glow, subtle swaying hanging bell, animated Hindi captions',
+      elements_json: JSON.stringify(elements),
+      animation_notes: isGeminiNeon
+        ? 'Separate 3D PNG cutouts animated independently (float, parallax, zoom), punchy Hindi typography, catchy SFX'
+        : 'Multi-plane parallax shift every 2–3s, floating golden/marigold particles, flickering diya glow, subtle swaying hanging bell, animated Hindi captions',
       camera_move: cameraMoves[i % cameraMoves.length],
-      sfx_cue: sfxCues[i % sfxCues.length],
+      sfx_cue: isGeminiNeon ? `Catchy Sci-Fi / Paper Cutout SFX: ${sfxCues[i % sfxCues.length]}` : sfxCues[i % sfxCues.length],
       transition_type: transitions[i % transitions.length],
       variant_seed: 0,
     });
@@ -364,9 +420,9 @@ function buildSeoPackage(topic, channel) {
 }
 
 const VISUAL_PLATFORMS = [
-  { id: 'antigravity-3d', name: 'Antigravity 3D Engine (Animated Characters & Script Objects)', free: true, badge: 'Recommended • Free Local' },
+  { id: 'gemini-neon', name: 'Gemini Neon Task Agent (3D Multilayer Paper Craft + RJ Voice + Sci-Fi BGM + 2K)', free: true, badge: '3D Paper Craft • 2K' },
+  { id: 'antigravity-3d', name: 'Antigravity 3D Engine (Animated Characters & Script Objects)', free: true, badge: 'Free Local' },
   { id: 'local-papercraft', name: 'Built-in 3D Paper Craft & Motion Engine', free: true, badge: 'Free Local' },
-  { id: 'gemini-veo', name: 'Gemini / Neon Task / Google Imagen-Veo (Official API)', free: false, badge: 'Requires API Key / GCP' },
   { id: 'manual-upload', name: 'Manual Asset Upload (Your Own Images / Video Clips)', free: true, badge: 'User Assets' },
 ];
 
@@ -393,6 +449,7 @@ module.exports = {
   callClaude,
   generateScript,
   buildScenePlanFromScript,
+  buildGeminiMasterHtmlPrompt,
   buildShortsFromProject,
   buildSeoPackage,
 };

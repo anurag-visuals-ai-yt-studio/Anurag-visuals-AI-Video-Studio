@@ -338,6 +338,18 @@ function initDb() {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS free_access_requests (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      email TEXT NOT NULL,
+      name TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending',
+      admin_note TEXT,
+      reviewed_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT,
@@ -356,6 +368,7 @@ function initDb() {
   addColumnIfMissing('users', 'trial_expires_at TEXT');
   addColumnIfMissing('users', 'is_suspended INTEGER DEFAULT 0');
   addColumnIfMissing('users', 'lifetime_access INTEGER DEFAULT 0');
+  addColumnIfMissing('users', 'free_unlocked INTEGER DEFAULT 0');
 
   addColumnIfMissing('channels', "user_id TEXT DEFAULT 'owner-anurag'");
   addColumnIfMissing('projects', "user_id TEXT DEFAULT 'owner-anurag'");
@@ -373,6 +386,9 @@ function initDb() {
   addColumnIfMissing('projects', "logo_animation TEXT DEFAULT 'none'");
   addColumnIfMissing('projects', 'intro_logo INTEGER DEFAULT 0');
   addColumnIfMissing('projects', 'outro_logo INTEGER DEFAULT 0');
+  addColumnIfMissing('projects', "quality TEXT DEFAULT '1080p'");
+  addColumnIfMissing('projects', 'gemini_master_prompt TEXT');
+  addColumnIfMissing('scenes', 'elements_json TEXT');
   addColumnIfMissing('jobs', "current_step TEXT DEFAULT 'Queued'");
   addColumnIfMissing('jobs', "steps_json TEXT DEFAULT '[]'");
   addColumnIfMissing('jobs', 'cancelled INTEGER DEFAULT 0');

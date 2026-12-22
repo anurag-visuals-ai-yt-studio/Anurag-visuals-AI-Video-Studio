@@ -36,18 +36,97 @@ function resolveMediaUrl(u) {
   return base && u.startsWith('/') ? `${base}${u}` : u;
 }
 
+function localAndroidFallback(url, opts = {}) {
+  const storeKey = 'anurag_android_local_db';
+  const db = JSON.parse(localStorage.getItem(storeKey) || '{"users":[],"projects":[]}');
+  const body = opts.body && typeof opts.body === 'string' ? JSON.parse(opts.body) : {};
+  const tok = localStorage.getItem('studio_token');
+  const curUser = db.users.find((u) => u.token === tok) || null;
+
+  if (url === '/api/auth/me') {
+    return {
+      isAuthenticated: Boolean(curUser),
+      user: curUser,
+      access: curUser ? { hasAccess: true, status: 'trial_active', planName: '3-Day Free Trial (Android Offline)' } : { hasAccess: false },
+    };
+  }
+  if (url === '/api/public/info') {
+    return { plans: [{ id: 'monthly', name: 'Monthly Pro Plan', priceInr: 5999, durationLabel: '1 Month', features: ['Script Analysis', '3D Paper Craft Cutouts', 'Thumbnails & SEO'] }] };
+  }
+  if (url === '/api/downloads') {
+    return { pwa: { available: true, note: 'Android App Installed' }, windows: { available: false, note: 'Use Windows Desktop EXE' }, android: { available: false, note: 'Installed' } };
+  }
+  if (url === '/api/auth/register' || url === '/api/auth/login') {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email || !body.password) throw new Error('Email and password required.');
+    let u = db.users.find((x) => x.email === email);
+    if (url === '/api/auth/register') {
+      if (u) throw new Error('Account already exists. Please log in.');
+      u = { id: 'usr_' + Date.now(), name: body.name || email.split('@')[0], email, password: body.password, role: 'user', picture: '/assets/brand_logo.png', token: 'lok_' + Date.now() };
+      db.users.push(u);
+    } else {
+      if (!u || u.password !== body.password) throw new Error('Invalid email or password.');
+      u.token = 'lok_' + Date.now();
+    }
+    localStorage.setItem(storeKey, JSON.stringify(db));
+    return { ok: true, sessionToken: u.token, user: u, access: { hasAccess: true, status: 'trial_active', planName: '3-Day Free Trial' } };
+  }
+  if (url === '/api/auth/logout' || url === '/api/auth/logout-all') { return { ok: true }; }
+  if (url === '/api/updates/check?current=1.0.0') { return { updateAvailable: false, latestVersion: '1.0.1' }; }
+  if (url === '/api/styles') {
+    return {
+      styles: [{ id: 'papercraft', name: '3D Multilayer Paper Craft' }, { id: 'infotainment', name: 'Neon Infotainment HUD' }],
+      platforms: [
+        { id: 'gemini-neon', name: 'Gemini Neon Task Agent (3D Paper Craft + RJ + Sci-Fi + 2K)' },
+        { id: 'antigravity-3d', name: 'Antigravity 3D Engine' },
+      ],
+      voices: [{ id: 'hi-IN-MadhurNeural', rate: '+12%', pitch: '+0Hz', label: 'हिंदी पुरुष — RJ Energetic (Madhur)' }],
+    };
+  }
+  if (url === '/api/channels') {
+    return [{ id: 'ch_local', name: `${curUser?.name || 'Creator'}'s Channel`, voice_id: 'hi-IN-MadhurNeural', voice_rate: '+12%', voice_pitch: '+0Hz' }];
+  }
+  if (url === '/api/dashboard') {
+    return { metrics: { totalVideos: db.projects.length, processing: 0, completed: 0, scheduled: 0, published: 0, failed: 0, totalDurationSec: 0, connectedChannels: 1 }, recentProjects: db.projects };
+  }
+  if (url === '/api/health') {
+    return { checks: { database: 'android-local', videoEngineFfmpeg: 'remote-server-optional', ttsAndAudioNode: 'web-speech' } };
+  }
+  if (url === '/api/features/status') {
+    return { features: [{ name: 'Android Offline Studio', status: 'WORKING' }, { name: 'Server 2K/1080p MP4 Export', status: 'CONNECT PC URL IN SETTINGS' }] };
+  }
+  if (url === '/api/projects' && opts.method === 'POST') {
+    const p = { id: 'proj_' + Date.now(), topic: body.topic, visual_platform: body.visual_platform || 'gemini-neon', visual_style: body.visual_style || 'papercraft', quality: body.quality || '2k', status: 'draft', scenes: [], assets3d: [], thumbnails: [], shorts: [] };
+    db.projects.unshift(p);
+    localStorage.setItem(storeKey, JSON.stringify(db));
+    return p;
+  }
+  if (url === '/api/projects') return db.projects;
+  if (url === '/api/jobs') return [];
+  if (url === '/api/billing/status') return { access: { planName: '3-Day Free Trial', status: 'trial_active' }, history: [] };
+  if (url === '/api/access-requests' && opts.method === 'POST') return { ok: true, message: 'Saved! Connect to studio server to sync with Master Notifications.' };
+  return { ok: true };
+}
+
 async function api(url, opts = {}) {
   const fullUrl = resolveMediaUrl(url);
   const tok = localStorage.getItem('studio_token');
   const headers = { ...(opts.headers || {}) };
   if (tok && !headers.Authorization) headers.Authorization = `Bearer ${tok}`;
-  const resp = await fetch(fullUrl, { credentials: 'include', ...opts, headers });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    if (data.requiresUpgrade) openUpgradeModal();
-    throw new Error(data.error || `HTTP ${resp.status}`);
+  try {
+    const resp = await fetch(fullUrl, { credentials: 'include', ...opts, headers });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      if (data.requiresUpgrade) openUpgradeModal();
+      throw new Error(data.error || `HTTP ${resp.status}`);
+    }
+    return data;
+  } catch (err) {
+    if (isNativeAndroid() || (!getApiBase() && String(err.message).includes('fetch'))) {
+      return localAndroidFallback(url, opts);
+    }
+    throw err;
   }
-  return data;
 }
 function copyText(txt, label) { navigator.clipboard.writeText(txt || '').then(() => toast(`${label} copied!`)); }
 
@@ -96,8 +175,12 @@ window.openAuthModal = (mode) => {
 window.startGoogleLogin = async () => {
   try {
     const r = await api('/api/auth/google/url');
-    window.location.href = r.url;
-  } catch (e) { toast(e.message, true); }
+    if (r.url) { window.location.href = r.url; return; }
+  } catch (e) {
+    toast('Google OAuth requires Client ID in .env — using Quick Gmail Sign-In instead.');
+  }
+  openAuthModal('signup');
+  $('authModalTitle').textContent = 'Continue with Google (Quick Gmail Sign-In)';
 };
 
 $('btnAuthSubmit').onclick = async () => {
@@ -301,7 +384,7 @@ async function loadDashboard() {
     return `<rect x="${x}" y="${105 - ht}" width="46" height="${ht}" rx="6" fill="${b.c}"/><text x="${x + 23}" y="${98 - ht}" fill="#FFF" font-size="12" text-anchor="middle">${b.v}</text><text x="${x + 23}" y="128" fill="#BFA893" font-size="11" text-anchor="middle">${b.l}</text>`;
   }).join('');
 
-  $('healthSummary').innerHTML = `DB: ${h.checks.database} • Video Engine: ${h.checks.videoEngineFfmpeg} • TTS: ${h.checks.ttsAndAudioPython}`;
+  $('healthSummary').innerHTML = `DB: ${h.checks.database} • Video Engine: ${h.checks.videoEngineFfmpeg} • TTS: ${h.checks.ttsAndAudioNode || h.checks.ttsAndAudioPython || 'operational'}`;
   $('dashActivity').innerHTML = (d.recentProjects || []).slice(0, 4).map((p) => `<div>• ${p.topic.slice(0, 40)} <span class="badge">${p.status}</span></div>`).join('') || 'No projects yet.';
 }
 
@@ -311,7 +394,7 @@ async function ensureProject() {
   if (!currentProject || currentProject.topic !== topic) {
     currentProject = await api('/api/projects', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel_id: activeChannel?.id, topic, visual_style: $('visualStyleSelect').value, visual_platform: $('visualPlatformSelect').value, music_style: $('musicStyleSelect').value, aspect_ratio: $('aspectRatioSelect').value }),
+      body: JSON.stringify({ channel_id: activeChannel?.id, topic, visual_style: $('visualStyleSelect').value, visual_platform: $('visualPlatformSelect').value, music_style: $('musicStyleSelect').value, quality: $('qualitySelect')?.value || '1080p', aspect_ratio: $('aspectRatioSelect').value }),
     });
   }
   renderProjectState();
@@ -328,7 +411,42 @@ function renderProjectState() {
   if (p.visual_platform) { $('visualPlatformSelect').value = p.visual_platform; $('scriptPlatformSelect').value = p.visual_platform; $('activePlatformBadge').textContent = p.visual_platform; }
   if (p.audio_path) { const u = resolveMediaUrl(p.audio_path); $('voAudioPlayer').src = `${u}?v=${Date.now()}`; $('voAudioPlayer').style.display = 'block'; $('dlLongAudio').href = u; $('dlLongAudio').style.display = 'inline-flex'; }
   if (p.srt_path) { $('dlLongSrt').href = resolveMediaUrl(p.srt_path); $('dlLongSrt').style.display = 'inline-flex'; }
-  if (p.long_video_path) { const u = resolveMediaUrl(p.long_video_path); $('longVideoPlayer').src = `${u}?v=${Date.now()}`; $('dlLongMp4').href = u; $('dlLongMp4').style.display = 'inline-flex'; }
+  if (p.long_video_path) {
+    const u = resolveMediaUrl(p.long_video_path);
+    $('longVideoPlayer').src = `${u}?v=${Date.now()}`;
+    $('dlLongMp4').href = u;
+    $('dlLongMp4').style.display = 'inline-flex';
+    if ($('videoSavedLocationBox')) {
+      $('videoSavedLocationBox').style.display = 'block';
+      $('videoSavedPathText').textContent = p.long_video_path_abs || p.output_folder || u;
+    }
+  }
+
+  // Build Tab (User Automation Only): Deep Elements, Cutouts & Master Gemini HTML Prompt
+  if ($('buildElementsList')) {
+    $('buildElementsList').innerHTML = (p.scenes || []).map((s) => {
+      let elInfo = {};
+      try { elInfo = JSON.parse(s.elements_json || '{}'); } catch {}
+      const chars = (elInfo.characters || [s.character_desc || '3D Presenter']).join(', ');
+      const objs = (elInfo.objects || ['3D Layer Prop']).join(', ');
+      return `<div class="card" style="padding:8px 12px;">
+        <strong>Scene ${s.scene_number} (${s.start_time}s–${s.end_time}s) • ${elInfo.platform || p.visual_platform}</strong>
+        <div class="muted">Characters: ${chars} | Objects/Cutouts: ${objs}</div>
+        <div class="muted">Background: ${s.background_desc} | Motion: ${s.animation_notes}</div>
+      </div>`;
+    }).join('') || '<div class="muted">Plan scenes first to analyze script elements & 3D cutouts.</div>';
+  }
+  if ($('buildCutoutsGrid')) {
+    $('buildCutoutsGrid').innerHTML = (p.assets3d || []).map((a) => `
+      <div class="card" style="background:repeating-conic-gradient(#1a1412 0% 25%, #261e1b 0% 50%) 50%/18px 18px;">
+        <img src="${resolveMediaUrl(a.url)}?v=${Date.now()}" style="width:100%;height:150px;object-fit:contain;" alt="${a.name}" />
+        <strong style="font-size:12px;">${a.name}</strong>
+        <a class="btn" href="${resolveMediaUrl(a.url)}" download="${a.filename}">⬇ Transparent PNG</a>
+      </div>`).join('') || '<div class="muted">Click "Build 3D Cutouts Now" to render separate 3D transparent PNG cutouts.</div>';
+  }
+  if ($('geminiMasterPromptBox') && p.gemini_master_prompt) {
+    $('geminiMasterPromptBox').value = p.gemini_master_prompt;
+  }
 
   $('scenesContainer').innerHTML = (p.scenes || []).map((s) => `
     <div class="scene-row">
@@ -374,6 +492,19 @@ $('btnQuickDraftRender').onclick = async () => { try { const p = await ensurePro
 $('btnFullRender').onclick = $('btnRenderLongHere').onclick = async () => { try { const p = await ensureProject(); await api(`/api/projects/${p.id}/render-long`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: false }) }); toast('1080p render queued!'); } catch (e) { toast(e.message, true); } };
 $('btnRegenThumbs').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/thumbnails`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); renderProjectState(); toast('Thumbnails ready!'); } catch (e) { toast(e.message, true); } };
 if ($('btnGen3dAssets')) $('btnGen3dAssets').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/assets3d`, { method: 'POST' }); renderProjectState(); toast('3D Transparent PNG assets generated!'); } catch (e) { toast(e.message, true); } };
+if ($('btnBuildRegenAssets')) $('btnBuildRegenAssets').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/assets3d`, { method: 'POST' }); renderProjectState(); toast('Build 3D transparent PNG cutouts ready!'); } catch (e) { toast(e.message, true); } };
+if ($('btnOpenVideoFolder')) $('btnOpenVideoFolder').onclick = async () => { try { if (currentProject) await api(`/api/projects/${currentProject.id}/open-folder`, { method: 'POST' }); } catch (e) { toast(e.message, true); } };
+if ($('btnSendFreeReq')) $('btnSendFreeReq').onclick = async () => {
+  try {
+    const r = await api('/api/access-requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('freeReqEmail').value.trim(), reason: $('freeReqReason').value.trim() }),
+    });
+    if ($('freeReqStatus')) $('freeReqStatus').textContent = r.message || 'Sent to Master Portal!';
+    toast('Free access request sent to Owner!');
+  } catch (e) { toast(e.message, true); }
+};
 if ($('btnGlobalRefresh')) $('btnGlobalRefresh').onclick = () => location.reload();
 $('btnRenderAllShorts').onclick = async () => { try { const p = await ensureProject(); const r = await api(`/api/projects/${p.id}/shorts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ render: true, draft: true }) }); currentProject = r.project; renderProjectState(); toast('3 Shorts queued!'); } catch (e) { toast(e.message, true); } };
 $('btnGenSeoBtn').onclick = async () => { try { const p = await ensureProject(); currentProject = await api(`/api/projects/${p.id}/seo`, { method: 'POST' }); renderProjectState(); } catch (e) { toast(e.message, true); } };
@@ -464,42 +595,12 @@ window.toggleSuspend = async (uid, suspended) => { await api(`/api/admin/users/$
 window.publishSoftwareUpdate = async () => { await api('/api/admin/updates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: $('admVer').value, minSupportedVersion: $('admMinVer').value, releaseNotes: $('admNotes').value }) }); toast('Update published!'); loadAdminOverview(); };
 $('btnAdminBackup').onclick = async () => { const r = await api('/api/admin/backup', { method: 'POST' }); toast(`Backup: ${r.backupFile}`); };
 
-function setupAndroidServerBar() {
-  const bar = $('androidServerBar');
-  if (!bar) return;
-  if (isNativeAndroid() || localStorage.getItem('studio_api_base')) bar.style.display = 'block';
-  if ($('remoteServerUrlInput')) $('remoteServerUrlInput').value = localStorage.getItem('studio_api_base') || '';
-  if ($('btnConnectRemoteServer')) {
-    $('btnConnectRemoteServer').onclick = async () => {
-      const url = ($('remoteServerUrlInput')?.value || '').trim().replace(/\/+$/, '');
-      if (!url || !/^https?:\/\//i.test(url)) {
-        if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'Please enter a valid https://... URL';
-        return;
-      }
-      if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'Connecting...';
-      try {
-        const r = await fetch(`${url}/api/health`);
-        const d = await r.json();
-        if (!d.ok) throw new Error('Health check failed');
-        localStorage.setItem('studio_api_base', url);
-        if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'Connected! Reloading...';
-        location.reload();
-      } catch (e) {
-        if ($('remoteServerStatus')) $('remoteServerStatus').textContent = `Connection failed: ${e.message}`;
-      }
-    };
-  }
-}
-
 // Bootstrap
 async function bootstrapSession() {
-  setupAndroidServerBar();
   try {
     authState = await api('/api/auth/me');
-  } catch (e) {
-    if ($('androidServerBar')) $('androidServerBar').style.display = 'block';
-    if ($('remoteServerStatus')) $('remoteServerStatus').textContent = 'No server connected yet. Enter your PC Cloudflare HTTPS URL above.';
-    return;
+  } catch {
+    authState = { isAuthenticated: false, user: null, access: { hasAccess: false } };
   }
   if (!authState.isAuthenticated) {
     $('publicLanding').style.display = 'block';
@@ -529,7 +630,18 @@ async function bootstrapSession() {
   if (authState.user.picture) $('userAvatar').src = authState.user.picture;
   if (authState.user.theme === 'light') document.body.classList.add('light-theme');
   $('trialPill').textContent = authState.access?.planName || 'Active';
-  if (authState.user.role === 'owner') $('btnAdminNav').style.display = 'inline-flex';
+  if (authState.access?.hideSubscription) {
+    if ($('btnTopUpgrade')) $('btnTopUpgrade').style.display = 'none';
+    if ($('btnAccountSub')) $('btnAccountSub').style.display = 'none';
+    if ($('freeRequestCard')) $('freeRequestCard').style.display = 'none';
+  }
+  if (authState.user.role === 'owner') {
+    $('btnAdminNav').style.display = 'inline-flex';
+    if ($('navBuildBtn')) $('navBuildBtn').style.display = 'none';
+  } else {
+    if ($('navBuildBtn')) $('navBuildBtn').style.display = 'flex';
+  }
+  if ($('freeReqEmail') && authState.user?.email) $('freeReqEmail').value = authState.user.email;
 
   const upd = await api('/api/updates/check?current=1.0.0');
   if (upd.updateAvailable) { $('updateBanner').style.display = 'flex'; $('updateBannerText').textContent = `Update v${upd.latestVersion} available: ${upd.release?.release_notes || ''}`; }

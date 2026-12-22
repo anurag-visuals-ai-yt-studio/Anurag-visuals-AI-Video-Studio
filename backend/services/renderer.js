@@ -244,7 +244,7 @@ async function generateVoiceoverAndMixNode({ projectDir, segments, voiceId, voic
   fs.writeFileSync(path.join(projectDir, 'narration_timing.json'), JSON.stringify(timing, null, 2), 'utf8');
 
   // Pure FFmpeg ambient background music pad + voiceover mix (zero Python!)
-  const freqMap = { devotional: 136.1, meditative: 128.0, epic: 146.8, cinematic: 110.0, suspense: 98.0, documentary: 123.5, emotional: 130.8 };
+  const freqMap = { 'sci-fi': 174.6, devotional: 136.1, meditative: 128.0, epic: 146.8, cinematic: 110.0, suspense: 98.0, documentary: 123.5, emotional: 130.8 };
   const baseHz = freqMap[musicStyle] || 136.1;
   const vVol = Number(voVolume ?? 1.0);
   const bVol = Number(bgmVolume ?? 0.24) * 0.35;

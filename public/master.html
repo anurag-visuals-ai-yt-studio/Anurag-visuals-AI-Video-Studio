@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Automation Portal — ANURAG VISUALS AI YT STUDIO</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/css/studio.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/brand_logo.png" alt="Master Portal" />
+      <div>
+        <h1>MASTER AUTOMATION PORTAL</h1>
+        <span>Owner Control Center • Anurag Thakkar</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button onclick="location.reload()">🔄 Refresh</button>
+      <a class="btn" href="/">User Studio ↗</a>
+      <button id="btnMasterLogout" class="danger" style="display:none;" onclick="masterLogout()">Log Out</button>
+    </div>
+  </header>
+
+  <main style="max-width:1200px;margin:20px auto;padding:0 16px;">
+    <div id="masterLoginCard" class="panel" style="max-width:460px;margin:40px auto;">
+      <h2 style="color:var(--gold);">🛡 Owner Authentication Required</h2>
+      <p class="muted">Only the Master Owner account (<code>anuragthakkar4@gmail.com</code>) can access Notifications, User Management, and Help Logs.</p>
+      <label class="label">Owner Email</label>
+      <input id="mEmail" value="anuragthakkar4@gmail.com" />
+      <label class="label">Password</label>
+      <input id="mPass" type="password" placeholder="Enter owner password" />
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="primary" onclick="masterLogin()">🔐 Sign In to Master Portal</button>
+      </div>
+      <div id="mErr" class="muted" style="color:#ff7b7b;margin-top:8px;"></div>
+    </div>
+
+    <div id="masterApp" style="display:none;">
+      <div class="kpi-grid" id="mKpis"></div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h2 style="color:var(--gold);">🔔 Notifications — Free Access Requests from Friends/Users</h2>
+          <button onclick="loadMaster()">↻ Reload</button>
+        </div>
+        <div id="mRequestsBox" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="panel">
+        <h2 style="color:var(--gold);">👥 All Users & Subscription / Free Control</h2>
+        <table id="mUsersTable" style="width:100%;margin-top:10px;"></table>
+      </div>
+
+      <div class="panel">
+        <h2 style="color:var(--gold);">🆘 Help & User Problem Logs (Tickets + Failed Jobs + Errors)</h2>
+        <div id="mHelpBox" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="panel">
+        <h2 style="color:var(--gold);">🚀 Publish Software Update & Backup</h2>
+        <div class="grid-3">
+          <div><label class="label">Version</label><input id="mVer" value="1.0.1" /></div>
+          <div><label class="label">Min Supported</label><input id="mMinVer" value="1.0.0" /></div>
+          <div><label class="label">Release Notes</label><input id="mNotes" value="Gemini Neon 3D Paper Craft, Build Tab, Free Access & Android Fixes" /></div>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="primary" onclick="publishUpdate()">🚀 Publish Update to All User Apps</button>
+          <button class="gold" onclick="backupDb()">💾 Backup Master DB</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    async function api(url, opts = {}) {
+      const r = await fetch(url, { credentials: 'include', ...opts });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      return d;
+    }
+
+    async function checkMaster() {
+      try {
+        const me = await api('/api/auth/me');
+        if (me.isAuthenticated && me.user?.role === 'owner') {
+          $('masterLoginCard').style.display = 'none';
+          $('masterApp').style.display = 'block';
+          $('btnMasterLogout').style.display = 'inline-flex';
+          await loadMaster();
+          return;
+        }
+      } catch {}
+      $('masterLoginCard').style.display = 'block';
+      $('masterApp').style.display = 'none';
+    }
+
+    window.masterLogin = async () => {
+      $('mErr').textContent = '';
+      try {
+        await api('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('mEmail').value.trim(), password: $('mPass').value }),
+        });
+        await checkMaster();
+      } catch (e) { $('mErr').textContent = e.message; }
+    };
+
+    window.masterLogout = async () => { await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
+
+    async function loadMaster() {
+      const [ov, reqs, errs] = await Promise.all([
+        api('/api/admin/overview'),
+        api('/api/admin/access-requests'),
+        api('/api/admin/errors'),
+      ]);
+      const s = ov.summary;
+      $('mKpis').innerHTML = [
+        ['Total Users', s.totalUsers],
+        ['Pending Free Requests', reqs.filter(r => r.status === 'pending').length],
+        ['Active Trials', s.trialUsers],
+        ['Paid Subs', s.paidSubscribers],
+        ['Open Help Tickets', errs.tickets.filter(t => t.status !== 'resolved').length],
+        ['Failed Jobs', s.failedJobs],
+      ].map(([k, v]) => `<div class="kpi-card"><div class="muted">${k}</div><div class="val">${v}</div></div>`).join('');
+
+      $('mRequestsBox').innerHTML = reqs.length ? reqs.map(r => `
+        <div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>${r.name}</strong> (${r.email}) <span class="badge">${r.status}</span>
+            <div class="muted">${r.reason || ''} • ${r.created_at}</div>
+          </div>
+          <div class="btn-row">
+            ${r.status !== 'approved' ? `<button class="primary" onclick="approveReq('${r.id}')">✅ Grant Free Forever</button>` : ''}
+            ${r.status === 'pending' ? `<button class="danger" onclick="rejectReq('${r.id}')">❌ Reject</button>` : ''}
+          </div>
+        </div>
+      `).join('') : '<div class="muted">No free-access requests yet.</div>';
+
+      $('mUsersTable').innerHTML = `<tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th>Actions</th></tr>` +
+        ov.users.map(u => `<tr>
+          <td>${u.name}</td><td>${u.email}</td><td>${u.role}</td>
+          <td>${u.free_unlocked ? '🎁 Free VIP' : (u.lifetime_access ? '👑 Lifetime' : (u.is_suspended ? '⛔ Suspended' : 'Trial / Standard'))}</td>
+          <td class="btn-row">
+            <button class="gold" onclick="grantFree('${u.id}', ${u.free_unlocked ? 0 : 1})">${u.free_unlocked ? 'Revoke Free' : '🎁 Make Free'}</button>
+            <button class="danger" onclick="suspendUser('${u.id}', ${u.is_suspended ? 0 : 1})">${u.is_suspended ? 'Unsuspend' : 'Suspend'}</button>
+          </td>
+        </tr>`).join('');
+
+      const ticketHtml = errs.tickets.map(t => `
+        <div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div><strong>[${t.status}] ${t.email} (${t.category})</strong><div class="muted">${t.message}</div></div>
+          ${t.status !== 'resolved' ? `<button class="primary" onclick="resolveTicket('${t.id}')">✅ Mark Fixed</button>` : '<span class="badge">Resolved</span>'}
+        </div>`).join('');
+      const failHtml = errs.failedJobs.map(j => `<div class="muted">• Job ${j.id} (${j.job_type}): ${j.error_message || 'Failed'}</div>`).join('');
+      $('mHelpBox').innerHTML = (ticketHtml || '<div class="muted">No user problem tickets.</div>') + '<h4 style="margin-top:12px;color:var(--gold);">Recent Failed Jobs</h4>' + (failHtml || '<div class="muted">None</div>');
+    }
+
+    window.approveReq = async (id) => { await api(`/api/admin/access-requests/${id}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); loadMaster(); };
+    window.rejectReq = async (id) => { await api(`/api/admin/access-requests/${id}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); loadMaster(); };
+    window.grantFree = async (id, free) => { await api(`/api/admin/users/${id}/grant-free`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ free: Boolean(free) }) }); loadMaster(); };
+    window.suspendUser = async (id, suspended) => { await api(`/api/admin/users/${id}/suspend`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ suspended: Boolean(suspended) }) }); loadMaster(); };
+    window.resolveTicket = async (id) => { await api(`/api/admin/tickets/${id}/resolve`, { method: 'POST' }); loadMaster(); };
+    window.publishUpdate = async () => { await api('/api/admin/updates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: $('mVer').value, minSupportedVersion: $('mMinVer').value, releaseNotes: $('mNotes').value }) }); alert('Update published to all user apps!'); };
+    window.backupDb = async () => { const r = await api('/api/admin/backup', { method: 'POST' }); alert('Backup created: ' + r.backupFile); };
+
+    checkMaster();
+  </script>
+</body>
+</html>

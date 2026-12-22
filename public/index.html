@@ -45,7 +45,7 @@
       <select id="channelSelect" style="width:auto;min-width:165px;" aria-label="Select Channel"></select>
       <span id="trialPill" class="badge">Trial</span>
       <button id="btnGlobalRefresh" title="Refresh Page & Data">🔄 Refresh</button>
-      <button class="gold" onclick="openUpgradeModal()">💎 Upgrade</button>
+      <button class="gold" id="btnTopUpgrade" onclick="openUpgradeModal()">💎 Upgrade</button>
       <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
       <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
       <button id="btnThemeToggleApp" title="Toggle Theme">🌓</button>
@@ -61,15 +61,6 @@
   <!-- PUBLIC FIRST-TIME VISITOR LANDING VIEW (ZERO PRIVATE DATA!) -->
   <!-- ========================================================= -->
   <div id="publicLanding">
-    <div id="androidServerBar" class="card" style="display:none;max-width:900px;margin:14px auto 0;border:1px solid var(--gold);">
-      <strong style="color:var(--gold);">📱 Android Remote Studio Server Connection</strong>
-      <p class="muted" style="margin:4px 0 8px;">Android phone FFmpeg locally nahi chala sakta. Apne Windows PC par <code>Start_Studio_With_Remote_HTTPS.bat</code> chalayein aur mila hua <code>https://...trycloudflare.com</code> link yahan paste karein:</p>
-      <div class="btn-row">
-        <input id="remoteServerUrlInput" placeholder="https://your-tunnel.trycloudflare.com" style="flex:1;min-width:220px;" />
-        <button class="primary" id="btnConnectRemoteServer">🔗 Connect Server</button>
-      </div>
-      <div id="remoteServerStatus" class="muted" style="margin-top:6px;"></div>
-    </div>
     <section class="hero">
       <div>
         <span class="badge" style="margin-bottom:10px;">3-Day Free Trial • Hindi & English • Cross-Platform</span>
@@ -145,6 +136,7 @@
       <button class="nav-btn" data-tab="scriptstudio">✍ AI Script Studio</button>
       <button class="nav-btn" data-tab="scenes">🎬 Video & Clip Editor</button>
       <button class="nav-btn" data-tab="audiostudio">🎙 Audio Studio</button>
+      <button class="nav-btn" id="navBuildBtn" data-tab="build">🔨 Build (3D Assets & Prompt)</button>
       <button class="nav-btn" data-tab="media">🖼 Thumbnails & Export</button>
       <button class="nav-btn" data-tab="topics">💡 Topic AI</button>
       <button class="nav-btn" data-tab="analytics">📈 YouTube Analytics</button>
@@ -210,9 +202,17 @@
             <div><label class="label">Aspect Ratio</label><select id="aspectRatioSelect"><option value="16:9">16:9 Landscape (1080p)</option><option value="9:16">9:16 Vertical (Shorts/Reels)</option></select></div>
             <div><label class="label">Background Music</label>
               <select id="musicStyleSelect">
+                <option value="sci-fi">Modern Sci-Fi Progressive (Gemini Neon)</option>
                 <option value="devotional">Devotional Raag</option><option value="meditative">Meditative Tanpura</option>
                 <option value="epic">Epic / Uplifting</option><option value="cinematic">Cinematic Score</option>
                 <option value="suspense">Suspense</option><option value="documentary">Documentary</option><option value="emotional">Emotional</option>
+              </select>
+            </div>
+            <div><label class="label">Export Quality</label>
+              <select id="qualitySelect">
+                <option value="2k">2K QHD (2560×1440 / 1440×2560)</option>
+                <option value="1080p" selected>1080p Full HD (Default)</option>
+                <option value="720p">720p Fast (Low-Resource)</option>
               </select>
             </div>
             <div><label class="label">Character Reference Sheet (Optional)</label><input type="file" id="charSheetInput" accept="image/*" /></div>
@@ -312,11 +312,36 @@
         </div>
       </section>
 
+      <!-- 5B. BUILD (USER AUTOMATION ONLY: 3D PNG CUTOUTS, ELEMENTS & MASTER PROMPT) -->
+      <section class="tab-pane" id="tab-build">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">🔨 Build — 3D Elements, Transparent PNG Cutouts & Visuals</h2>
+            <button class="gold" id="btnBuildRegenAssets">✨ Build 3D Cutouts Now</button>
+          </div>
+          <p class="muted">Live breakdown of how every character, background, prop, and 3D transparent PNG cutout is built from your script.</p>
+          <div id="buildElementsList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;"></div>
+          <div id="buildCutoutsGrid" class="grid-3" style="margin-top:12px;"></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:17px;color:var(--gold);">⚡ Single-Click Master Gemini HTML Code Prompt</h2>
+            <button class="primary" onclick="copyText($('geminiMasterPromptBox').value, 'Master Gemini Prompt')">📋 Copy Master Prompt</button>
+          </div>
+          <p class="muted">Includes your full embedded video script + 3D multilayer paper-craft cutouts + RJ voice + Sci-Fi BGM + 2K instructions.</p>
+          <textarea id="geminiMasterPromptBox" class="script-box" style="min-height:180px;margin-top:8px;" readonly placeholder="Plan scenes or generate video to build your Master Gemini HTML Prompt..."></textarea>
+        </div>
+      </section>
+
       <!-- 6. THUMBNAILS & EXPORT -->
       <section class="tab-pane" id="tab-media">
         <div class="panel">
           <h2 style="font-size:17px;color:var(--gold);">Video Preview & Export</h2>
           <video id="longVideoPlayer" class="video-preview" controls playsinline></video>
+          <div id="videoSavedLocationBox" class="card" style="display:none;margin-top:8px;padding:8px 12px;">
+            <strong>📁 Video Saved Location:</strong> <code id="videoSavedPathText"></code>
+            <button id="btnOpenVideoFolder" style="margin-left:10px;padding:4px 10px;">📂 Open Output Folder</button>
+          </div>
           <div class="btn-row">
             <button class="primary" id="btnRenderLongHere">🎬 Render 1080p MP4</button>
             <a class="btn" id="dlLongMp4" download style="display:none;">⬇ Download MP4</a>
@@ -448,10 +473,22 @@
           <h2 style="font-size:17px;color:var(--gold);">Account, 3-Day Free Trial & Billing</h2>
           <div id="accountBox" class="card"></div>
           <div class="btn-row">
-            <button class="gold" onclick="openUpgradeModal()">💎 Subscription Plans (₹5,999 / ₹50,000)</button>
+            <button class="gold" id="btnAccountSub" onclick="openUpgradeModal()">💎 Subscription Plans (₹5,999 / ₹50,000)</button>
             <button id="btnLogout">Sign Out</button>
             <button class="danger" id="btnLogoutAll">Logout All Devices</button>
             <button class="danger" id="btnDeleteAccount">Delete My Account</button>
+          </div>
+          <div id="freeRequestCard" class="card" style="margin-top:12px;">
+            <strong style="color:var(--gold);">🎁 Request Free Lifetime Access (For Friends / Approved Users)</strong>
+            <p class="muted" style="margin:4px 0 8px;">Apni email aur reason bhejein — Owner ke Master Portal me notification jayegi. Approve hote hi aapka subscription option hat jayega aur poora automation free ho jayega.</p>
+            <div class="grid-2">
+              <div><label class="label">Your Email</label><input id="freeReqEmail" placeholder="friend@gmail.com" /></div>
+              <div><label class="label">Message / Reason</label><input id="freeReqReason" placeholder="Friend access request..." /></div>
+            </div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button class="primary" id="btnSendFreeReq">📨 Send Free Access Request</button>
+              <span id="freeReqStatus" class="muted"></span>
+            </div>
           </div>
           <div id="billingHistoryBox" class="card"></div>
         </div>
