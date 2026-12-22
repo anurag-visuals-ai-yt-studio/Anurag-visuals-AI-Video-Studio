@@ -93,6 +93,10 @@
           await loadMaster();
           return;
         }
+        if (me.isAuthenticated && me.user?.role !== 'owner') {
+          $('mErr').style.color = '#ff7b7b';
+          $('mErr').textContent = `Aap abhi "${me.user.email}" (User account) se logged in hain. Master Portal ke liye Owner email "anuragthakkar4@gmail.com" se Sign In karein.`;
+        }
       } catch {}
       $('masterLoginCard').style.display = 'block';
       $('masterApp').style.display = 'none';
