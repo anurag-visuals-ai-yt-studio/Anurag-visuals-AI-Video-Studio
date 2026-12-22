@@ -198,6 +198,8 @@ $('btnThemeToggleApp').onclick = toggleTheme;
 window.switchTab = function switchTab(tabId) {
   document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabId}`));
   document.querySelectorAll('.nav-btn, .mobile-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+  document.querySelector('.sidebar')?.classList.remove('open');
+  $('drawerBackdrop')?.classList.remove('open');
   window.scrollTo(0, 0);
   if (tabId === 'overview') loadDashboard();
   if (tabId === 'history') { loadProjectsTable(); loadJobsTable(); }
@@ -208,6 +210,18 @@ window.switchTab = function switchTab(tabId) {
   if (tabId === 'admin') loadAdminOverview();
 };
 document.querySelectorAll('.nav-btn, .mobile-nav button').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
+if ($('btnHamburger')) {
+  $('btnHamburger').onclick = () => {
+    document.querySelector('.sidebar')?.classList.toggle('open');
+    $('drawerBackdrop')?.classList.toggle('open');
+  };
+}
+if ($('drawerBackdrop')) {
+  $('drawerBackdrop').onclick = () => {
+    document.querySelector('.sidebar')?.classList.remove('open');
+    $('drawerBackdrop')?.classList.remove('open');
+  };
+}
 
 // =====================================================
 // PUBLIC LANDING, AUTHENTICATION & TRIAL / RAZORPAY
@@ -671,6 +685,7 @@ async function bootstrapSession() {
 
   $('publicLanding').style.display = 'none';
   $('appShell').style.display = 'grid';
+  if ($('btnHamburger')) $('btnHamburger').style.display = '';
   if (window.innerWidth <= 960) $('mobileNav').style.display = 'flex';
   $('topActionsPublic').style.display = 'none';
   $('topActionsApp').style.display = 'flex';
