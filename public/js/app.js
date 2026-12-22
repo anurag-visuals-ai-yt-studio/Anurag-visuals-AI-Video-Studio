@@ -54,7 +54,14 @@ function localAndroidFallback(url, opts = {}) {
     return { plans: [{ id: 'monthly', name: 'Monthly Pro Plan', priceInr: 5999, durationLabel: '1 Month', features: ['Script Analysis', '3D Paper Craft Cutouts', 'Thumbnails & SEO'] }] };
   }
   if (url === '/api/downloads') {
-    return { pwa: { available: true, note: 'Android App Installed' }, windows: { available: false, note: 'Use Windows Desktop EXE' }, android: { available: false, note: 'Installed' } };
+    return {
+      pwa: { available: true, note: 'Android App Installed' },
+      windows: { available: true, url: 'https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.1/ANURAG-AI-Studio-Windows-Setup.exe', note: 'Windows 10/11 Setup EXE' },
+      android: { available: false, note: 'Installed' },
+      ios: { available: false, note: 'Safari PWA' },
+      macos: { available: false, note: 'GitHub Actions' },
+      linux: { available: false, note: 'GitHub Actions' },
+    };
   }
   if (url === '/api/auth/register' || url === '/api/auth/login') {
     const email = String(body.email || '').trim().toLowerCase();
@@ -105,16 +112,57 @@ function localAndroidFallback(url, opts = {}) {
   if (url === '/api/jobs') return [];
   if (url === '/api/billing/status') return { access: { planName: '3-Day Free Trial', status: 'trial_active' }, history: [] };
   if (url === '/api/access-requests' && opts.method === 'POST') return { ok: true, message: 'Saved! Connect to studio server to sync with Master Notifications.' };
+  if (url === '/api/auth/google/url') {
+    throw new Error('Google OAuth Client ID is not configured yet.');
+  }
+  if (url === '/api/recommendations' || url.startsWith('/api/recommendations?')) {
+    return { recommendations: [{ rank: 1, title: 'मंदिर की परिक्रमा दाईं ओर ही क्यों की जाती है?', whyThisTopic: 'High spiritual curiosity topic for Sanatan Shivoham & Treenetra Facts' }] };
+  }
+  if (url === '/api/clips' || url === '/api/youtube/uploads') return [];
+  const projMatch = url.match(/^\/api\/projects\/([^/]+)(\/.*)?$/);
+  if (projMatch) {
+    const pid = projMatch[1];
+    const sub = projMatch[2] || '';
+    const p = db.projects.find((x) => x.id === pid) || db.projects[0];
+    if (!p) return { ok: true };
+    if (sub === '/script') {
+      p.script_text = `${p.topic}\n\nसनातन धर्म में हर परंपरा के पीछे गहरा आध्यात्मिक भाव छिपा है।\nजब हम मंदिर की परिक्रमा दाईं ओर रखते हुए करते हैं, तो भगवान हमारे जीवन के केंद्र में रहते हैं।\nऐसे ही सनातन तथ्यों के लिए चैनल को सब्सक्राइब करें!`;
+      p.status = 'scripted';
+      localStorage.setItem(storeKey, JSON.stringify(db));
+      return { project: p, usedProvider: 'android-local' };
+    }
+    if (sub === '/scenes') {
+      p.scenes = [{ scene_number: 1, start_time: 0, end_time: 5, narration_text: p.script_text || p.topic, character_desc: '3D Devotee / RJ Presenter', background_desc: '3D Paper Craft Temple Layer', animation_notes: 'Parallax + Floating Particles', camera_move: 'Slow push-in', elements_json: JSON.stringify({ platform: p.visual_platform, characters: ['3D Presenter'], objects: ['3D Temple', 'Golden Arrow'] }) }];
+      p.gemini_master_prompt = `Create 3D Multilayer Paper Craft video for "${p.topic}" with embedded script:\n${p.script_text || p.topic}`;
+      p.status = 'planned';
+      localStorage.setItem(storeKey, JSON.stringify(db));
+      return p;
+    }
+    if (sub === '/assets3d') {
+      p.assets3d = [{ filename: 'brand_logo.png', name: '3D STUDIO CUTOUT PREVIEW', url: '/assets/brand_logo.png' }];
+      localStorage.setItem(storeKey, JSON.stringify(db));
+      return p;
+    }
+    return p;
+  }
   return { ok: true };
 }
 
 async function api(url, opts = {}) {
+  const base = getApiBase();
+  if (isNativeAndroid() && !base) {
+    return localAndroidFallback(url, opts);
+  }
   const fullUrl = resolveMediaUrl(url);
   const tok = localStorage.getItem('studio_token');
   const headers = { ...(opts.headers || {}) };
   if (tok && !headers.Authorization) headers.Authorization = `Bearer ${tok}`;
   try {
     const resp = await fetch(fullUrl, { credentials: 'include', ...opts, headers });
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('application/json') && (isNativeAndroid() || !base)) {
+      return localAndroidFallback(url, opts);
+    }
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       if (data.requiresUpgrade) openUpgradeModal();
@@ -122,7 +170,7 @@ async function api(url, opts = {}) {
     }
     return data;
   } catch (err) {
-    if (isNativeAndroid() || (!getApiBase() && String(err.message).includes('fetch'))) {
+    if (isNativeAndroid() || (!base && String(err.message).includes('fetch'))) {
       return localAndroidFallback(url, opts);
     }
     throw err;
@@ -267,12 +315,12 @@ window.sendSupportTicket = async (prefix) => {
 async function loadDownloads(targetId) {
   const dl = await api('/api/downloads');
   const cards = [
-    ['Web & Mobile PWA', dl.pwa.available, null, 'Install directly in Chrome, Edge, or iOS Safari', true],
-    ['Windows Desktop (.exe)', dl.windows.available, dl.windows.url, dl.windows.note],
-    ['Android App (.apk / PWA)', dl.android.available, dl.android.url, dl.android.note],
-    ['iOS (iPhone / iPad PWA)', dl.ios.available, dl.ios.url, dl.ios.note],
-    ['macOS (.dmg)', dl.macos.available, dl.macos.url, dl.macos.note],
-    ['Linux (.AppImage)', dl.linux.available, dl.linux.url, dl.linux.note],
+    ['Web & Mobile PWA', dl.pwa?.available, null, dl.pwa?.note || 'Install directly in Chrome, Edge, or iOS Safari', true],
+    ['Windows Desktop (.exe)', dl.windows?.available, dl.windows?.url, dl.windows?.note || 'Windows 10/11 Setup'],
+    ['Android App (.apk / PWA)', dl.android?.available, dl.android?.url, dl.android?.note || 'Android APK'],
+    ['iOS (iPhone / iPad PWA)', dl.ios?.available, dl.ios?.url, dl.ios?.note || 'Safari PWA'],
+    ['macOS (.dmg)', dl.macos?.available, dl.macos?.url, dl.macos?.note || 'GitHub Actions'],
+    ['Linux (.AppImage)', dl.linux?.available, dl.linux?.url, dl.linux?.note || 'GitHub Actions'],
   ];
   const el = $(targetId);
   if (el) el.innerHTML = cards.map(([t, av, url, note, pwa]) => `
@@ -609,7 +657,7 @@ async function bootstrapSession() {
     $('topActionsPublic').style.display = 'flex';
     $('topActionsApp').style.display = 'none';
     const pub = await api('/api/public/info');
-    $('publicPricingGrid').innerHTML = pub.plans.map((pl) => `
+    $('publicPricingGrid').innerHTML = (pub.plans || []).map((pl) => `
       <div class="plan-card ${pl.id === 'yearly' ? 'featured' : ''}">
         <h3>${pl.name}</h3>
         <div class="price-tag">₹${pl.priceInr.toLocaleString('en-IN')} <span class="muted">/ ${pl.durationLabel}</span></div>
