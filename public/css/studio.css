@@ -81,21 +81,20 @@ body {
 .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .shell {
   max-width: 1420px; margin: 0 auto; padding: 16px;
-  display: grid; grid-template-columns: 260px 1fr; gap: 18px;
+  display: grid; grid-template-columns: 1fr; gap: 18px;
 }
-.menu-hamburger { display: none; font-size: 20px; padding: 6px 11px; line-height: 1; background: var(--card); border: 1px solid var(--border); color: var(--gold); border-radius: 10px; cursor: pointer; }
+.menu-hamburger { display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 130; font-size: 20px; padding: 6px 11px; line-height: 1; background: var(--card); border: 1px solid var(--border); color: var(--gold); border-radius: 10px; cursor: pointer; }
 .drawer-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 110; }
 .drawer-backdrop.open { display: block; }
-@media (max-width: 960px) {
-  .shell { grid-template-columns: 1fr; padding: 12px; }
-  .menu-hamburger { display: inline-flex; align-items: center; justify-content: center; }
-  .sidebar {
-    display: flex; position: fixed; top: 0; left: -290px; width: 270px; height: 100vh;
-    z-index: 120; overflow-y: auto; border-radius: 0 16px 16px 0; transition: left 0.22s ease;
-    padding-top: 20px; box-shadow: 6px 0 32px rgba(0,0,0,0.7);
-  }
-  .sidebar.open { left: 0; }
+.sidebar {
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 20px 14px 14px; display: flex; flex-direction: column; gap: 6px;
+  position: fixed; top: 0; left: -300px; width: 275px; height: 100vh;
+  z-index: 120; overflow-y: auto; border-radius: 0 16px 16px 0;
+  transition: left 0.22s ease, visibility 0.22s ease; visibility: hidden;
+  box-shadow: 6px 0 32px rgba(0,0,0,0.7);
 }
+.sidebar.open { left: 0; visibility: visible; }
 .sidebar {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 14px; display: flex; flex-direction: column; gap: 6px; height: fit-content; position: sticky; top: 76px;

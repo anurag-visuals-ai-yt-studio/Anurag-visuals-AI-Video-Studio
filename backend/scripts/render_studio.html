@@ -479,6 +479,19 @@
         if (t >= s.start_time && t <= s.end_time) { sc = s; break; }
       }
       const effStyle = sc.visual_style_override || state.visualStyle || 'papercraft';
+      const scStart = Number(sc.start_time || 0);
+      const scDur = Math.max(1, Number(sc.end_time || 10) - scStart);
+      const localP = Math.max(0, Math.min(1, (t - scStart) / scDur));
+
+      // Unique camera motion per scene so no two consecutive scenes look static or identical
+      ctx.save();
+      const moveType = (Number(sc.scene_number || 1) - 1) % 5;
+      const z = moveType === 0 ? (1 + localP * 0.08) : (moveType === 1 ? (1.08 - localP * 0.07) : 1.04);
+      const px = moveType === 2 ? (-28 + localP * 56) : (moveType === 3 ? (28 - localP * 56) : 0);
+      const py = moveType === 4 ? (18 - localP * 36) : Math.sin(t * 1.4) * 6;
+      ctx.translate(W / 2 + px, H / 2 + py);
+      ctx.scale(z, z);
+      ctx.translate(-W / 2, -H / 2);
 
       // Route across all 16 supported visual style renderers
       if (['infographic', '3d-motion', '2d-motion', 'minimalist'].includes(effStyle)) {
@@ -487,6 +500,21 @@
         drawTechnicalXRayScene(W, H, t, sc, isPortrait, effStyle);
       } else {
         drawPaperCraftScene(W, H, t, sc, isPortrait, effStyle);
+      }
+      ctx.restore();
+
+      // Exact selected style color-grade & visual treatment filter
+      if (effStyle === 'documentary' || effStyle === 'historical') {
+        ctx.save();
+        ctx.fillStyle = effStyle === 'historical' ? 'rgba(112, 66, 20, 0.18)' : 'rgba(15, 25, 40, 0.14)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      } else if (effStyle === 'cartoon') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 220, 60, 0.45)';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(12, 12, W - 24, H - 24);
+        ctx.restore();
       }
 
       // Per-scene custom overlay text if added in Manual Editor
