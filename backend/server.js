@@ -1146,14 +1146,26 @@ app.post('/api/support/ticket', (req, res) => {
   res.json({ ok: true, ticketId: id, supportContact: OWNER_INFO });
 });
 
-app.get('/api/updates/check', (req, res) => {
+app.get('/api/updates/check', async (req, res) => {
   const current = String(req.query.current || '1.0.0');
-  const latest = db.prepare('SELECT * FROM app_versions WHERE is_active=1 AND is_rolled_back=0 ORDER BY published_at DESC LIMIT 1').get();
+  const latest = db.prepare('SELECT * FROM app_versions WHERE is_active=1 AND is_rolled_back=0 ORDER BY published_at DESC, version DESC LIMIT 1').get();
+  let latestVersion = latest?.version || '1.0.1';
+  let release = latest || null;
+  try {
+    const ghRel = await fetch('https://anurag-visuals-ai-yt-studio.github.io/Anurag-visuals-AI-Video-Studio/version.json', { signal: AbortSignal.timeout(3500) });
+    if (ghRel.ok) {
+      const remote = await ghRel.json();
+      if (remote.version && remote.version !== current) {
+        latestVersion = remote.version;
+        release = { ...(release || {}), ...remote };
+      }
+    }
+  } catch {}
   res.json({
     currentVersion: current,
-    latestVersion: latest?.version || '1.0.0',
-    updateAvailable: Boolean(latest && latest.version !== current),
-    release: latest || null,
+    latestVersion,
+    updateAvailable: Boolean(latestVersion && latestVersion !== current),
+    release,
   });
 });
 

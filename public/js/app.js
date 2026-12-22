@@ -643,8 +643,28 @@ async function bootstrapSession() {
   }
   if ($('freeReqEmail') && authState.user?.email) $('freeReqEmail').value = authState.user.email;
 
-  const upd = await api('/api/updates/check?current=1.0.0');
-  if (upd.updateAvailable) { $('updateBanner').style.display = 'flex'; $('updateBannerText').textContent = `Update v${upd.latestVersion} available: ${upd.release?.release_notes || ''}`; }
+  const upd = await api('/api/updates/check?current=1.0.1');
+  if (upd.updateAvailable) {
+    $('updateBanner').style.display = 'flex';
+    $('updateBannerText').textContent = `🚀 Update v${upd.latestVersion} available: ${upd.release?.release_notes || ''}`;
+    const winU = upd.release?.windows_url || 'https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.1/ANURAG-AI-Studio-Windows-Setup.exe';
+    const andU = upd.release?.android_url || 'https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.1/ANURAG-AI-Studio-Android.apk';
+    if (!sessionStorage.getItem('upd_dismissed_' + upd.latestVersion)) {
+      sessionStorage.setItem('upd_dismissed_' + upd.latestVersion, '1');
+      const modalHtml = `<div id="liveUpdPopup" class="modal open" style="z-index:9999;">
+        <div class="modal-card" style="max-width:480px;border:2px solid var(--gold);">
+          <h2 style="color:var(--gold);">🚀 New Update v${upd.latestVersion} Available!</h2>
+          <p class="muted" style="margin:8px 0;">${upd.release?.release_notes || 'New features and bug fixes ready.'}</p>
+          <div class="btn-row" style="margin-top:14px;">
+            <a class="btn primary" href="${winU}" target="_blank">⬇ Update Windows EXE</a>
+            <a class="btn gold" href="${andU}" target="_blank">⬇ Update Android APK</a>
+            <button onclick="document.getElementById('liveUpdPopup').remove()">Later</button>
+          </div>
+        </div>
+      </div>`;
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+    }
+  }
 
   await Promise.all([loadStyles(), loadChannels(), loadDashboard()]);
   connectJobStream();

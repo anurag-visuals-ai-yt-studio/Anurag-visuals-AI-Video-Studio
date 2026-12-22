@@ -422,6 +422,22 @@ function initDb() {
         android_url = '/downloads-bin/AnuragVisualsAIStudio-release.apk'
     WHERE id = 'ver_1_0_0' AND (windows_url LIKE '%Bhakti%' OR android_url IS NULL)
   `).run();
+  db.prepare(`
+    INSERT INTO app_versions (id, version, min_supported_version, release_notes, windows_url, android_url, ios_notes, is_active)
+    VALUES (
+      'ver_1_0_1', '1.0.1', '1.0.0',
+      'v1.0.1: Gemini Neon 3D Paper Craft 2K + Master Prompt, Build Tab, Separate /master Portal, Free Access Requests & Android No-Cloudflare Fix',
+      'https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.1/ANURAG-AI-Studio-Windows-Setup.exe',
+      'https://github.com/anurag-visuals-ai-yt-studio/Anurag-visuals-AI-Video-Studio/releases/download/v1.0.1/ANURAG-AI-Studio-Android.apk',
+      'Reload Safari PWA for v1.0.1',
+      1
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      windows_url = excluded.windows_url,
+      android_url = excluded.android_url,
+      release_notes = excluded.release_notes,
+      is_active = 1
+  `).run();
 }
 
 function logAudit(userId, action, details = '', level = 'info') {
