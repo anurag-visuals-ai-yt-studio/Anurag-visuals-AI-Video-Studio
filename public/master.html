@@ -30,9 +30,10 @@
       <label class="label">Owner Email</label>
       <input id="mEmail" value="anuragthakkar4@gmail.com" />
       <label class="label">Password</label>
-      <input id="mPass" type="password" placeholder="Enter owner password" />
+      <input id="mPass" type="password" placeholder="Enter or set your owner password (min 6 chars)" />
       <div class="btn-row" style="margin-top:12px;">
-        <button class="primary" onclick="masterLogin()">🔐 Sign In to Master Portal</button>
+        <button class="primary" id="btnMasterSignIn" onclick="masterLogin()">🔐 Sign In to Master Portal</button>
+        <button class="gold" id="btnMasterSetPass" style="display:none;" onclick="setOwnerPassword()">✨ Set My First-Time Owner Password</button>
       </div>
       <div id="mErr" class="muted" style="color:#ff7b7b;margin-top:8px;"></div>
     </div>
@@ -95,7 +96,27 @@
       } catch {}
       $('masterLoginCard').style.display = 'block';
       $('masterApp').style.display = 'none';
+      try {
+        const st = await api('/api/auth/owner-needs-setup');
+        if (st.needsSetup) {
+          $('btnMasterSetPass').style.display = 'inline-flex';
+          $('mErr').textContent = 'First time setup: Koi bhi apna naya password (min 6 chars) type karke "Set My First-Time Owner Password" dabayein.';
+          $('mErr').style.color = '#ffd04a';
+        }
+      } catch {}
     }
+
+    window.setOwnerPassword = async () => {
+      $('mErr').textContent = '';
+      try {
+        await api('/api/auth/owner-setup-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: $('mPass').value }),
+        });
+        await checkMaster();
+      } catch (e) { $('mErr').style.color = '#ff7b7b'; $('mErr').textContent = e.message; }
+    };
 
     window.masterLogin = async () => {
       $('mErr').textContent = '';
@@ -134,19 +155,25 @@
             <div class="muted">${r.reason || ''} • ${r.created_at}</div>
           </div>
           <div class="btn-row">
-            ${r.status !== 'approved' ? `<button class="primary" onclick="approveReq('${r.id}')">✅ Grant Free Forever</button>` : ''}
+            ${r.status !== 'approved' ? `<button class="primary" onclick="approveReq('${r.id}')">✅ Accept (Free Forever)</button>` : '<span class="badge ok">Accepted • Free Forever</span>'}
             ${r.status === 'pending' ? `<button class="danger" onclick="rejectReq('${r.id}')">❌ Reject</button>` : ''}
           </div>
         </div>
       `).join('') : '<div class="muted">No free-access requests yet.</div>';
 
-      $('mUsersTable').innerHTML = `<tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th>Actions</th></tr>` +
+      $('mUsersTable').innerHTML = `<tr><th>Actual Name</th><th>Email</th><th>Last Login</th><th>Subscription Status</th><th>Accept Free Forever</th></tr>` +
         ov.users.map(u => `<tr>
-          <td>${u.name}</td><td>${u.email}</td><td>${u.role}</td>
-          <td>${u.free_unlocked ? '🎁 Free VIP' : (u.lifetime_access ? '👑 Lifetime' : (u.is_suspended ? '⛔ Suspended' : 'Trial / Standard'))}</td>
+          <td><strong>${u.name}</strong> <span class="muted">(${u.role})</span></td>
+          <td>${u.email}</td>
+          <td class="muted">${u.last_login_at || u.created_at || '-'}</td>
+          <td>${(u.free_unlocked || u.lifetime_access) ? '<span class="badge ok">✅ Free Forever</span>' : (u.is_suspended ? '⛔ Suspended' : 'Trial / Standard')}</td>
           <td class="btn-row">
-            <button class="gold" onclick="grantFree('${u.id}', ${u.free_unlocked ? 0 : 1})">${u.free_unlocked ? 'Revoke Free' : '🎁 Make Free'}</button>
-            <button class="danger" onclick="suspendUser('${u.id}', ${u.is_suspended ? 0 : 1})">${u.is_suspended ? 'Unsuspend' : 'Suspend'}</button>
+            ${u.role === 'owner' ? '<span class="badge">Owner</span>' : `
+              ${!(u.free_unlocked || u.lifetime_access)
+                ? `<button class="primary" onclick="grantFree('${u.id}', 1)">✅ Accept Free Forever</button>`
+                : `<button onclick="grantFree('${u.id}', 0)">Revoke Free</button>`}
+              <button class="danger" onclick="suspendUser('${u.id}', ${u.is_suspended ? 0 : 1})">${u.is_suspended ? 'Unsuspend' : 'Suspend'}</button>
+            `}
           </td>
         </tr>`).join('');
 

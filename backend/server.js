@@ -488,6 +488,26 @@ app.post('/api/auth/register', (req, res) => {
   }
 });
 
+app.get('/api/auth/owner-needs-setup', (req, res) => {
+  const owner = db.prepare("SELECT password_hash FROM users WHERE role='owner' LIMIT 1").get();
+  res.json({ needsSetup: Boolean(owner && !owner.password_hash) });
+});
+
+app.post('/api/auth/owner-setup-password', (req, res) => {
+  const owner = db.prepare("SELECT * FROM users WHERE role='owner' LIMIT 1").get();
+  if (!owner) return res.status(404).json({ error: 'Owner account not found.' });
+  if (owner.password_hash) return res.status(403).json({ error: 'Owner password is already set. Use normal login.' });
+  const pw = String(req.body.password || '');
+  if (pw.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  const crypto = require('crypto');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = `${salt}:${crypto.scryptSync(pw, salt, 64).toString('hex')}`;
+  db.prepare('UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?').run(hash, owner.id);
+  const out = auth.loginWithEmail({ email: owner.email, password: pw, userAgent: req.headers['user-agent'] });
+  res.cookie('bhakti_session', out.sessionToken, getCookieOptions(req));
+  res.json({ ok: true, sessionToken: out.sessionToken, user: auth.sanitizeUser(out.user) });
+});
+
 app.post('/api/auth/login', (req, res) => {
   try {
     const out = auth.loginWithEmail({ ...req.body, userAgent: req.headers['user-agent'] });
@@ -1262,7 +1282,7 @@ app.get('/api/admin/errors', requireOwner, (req, res) => {
 // MASTER OWNER ADMIN PANEL (STRICTLY ROLE === 'owner')
 // =====================================================
 app.get('/api/admin/overview', requireOwner, (req, res) => {
-  const users = db.prepare('SELECT id, email, name, role, email_verified, trial_started_at, trial_expires_at, is_suspended, lifetime_access, created_at, last_login_at FROM users ORDER BY created_at DESC').all();
+  const users = db.prepare('SELECT id, email, name, picture, role, email_verified, trial_started_at, trial_expires_at, is_suspended, lifetime_access, free_unlocked, created_at, last_login_at FROM users ORDER BY last_login_at DESC, created_at DESC').all();
   const subs = db.prepare('SELECT * FROM subscriptions ORDER BY created_at DESC LIMIT 50').all();
   const jobs = db.prepare('SELECT id, user_id, job_type, status, progress, error_message, created_at FROM jobs ORDER BY created_at DESC LIMIT 30').all();
   const tickets = db.prepare('SELECT * FROM support_tickets ORDER BY created_at DESC LIMIT 30').all();
