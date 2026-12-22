@@ -84,7 +84,7 @@ body {
   display: grid; grid-template-columns: 1fr; gap: 18px;
 }
 .menu-hamburger { display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 130; font-size: 20px; padding: 6px 11px; line-height: 1; background: var(--card); border: 1px solid var(--border); color: var(--gold); border-radius: 10px; cursor: pointer; }
-.drawer-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 110; }
+.drawer-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 45; }
 .drawer-backdrop.open { display: block; }
 .sidebar {
   background: var(--surface); border: 1px solid var(--border);
